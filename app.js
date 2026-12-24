@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v33 · 2026-12-24';
+  var APP_V = 'v34 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -32,6 +32,7 @@
       var d = base.days[k];
       if (d && d.firstN == null) { d.firstN = d.answers || 0; d.firstOk = d.ok || 0; }
       if (d && !d.keys) d.keys = [];
+      if (d && !d.zero && !d.sentence) d.sentence = true;
     });
     base.items = s.items || {};
     base.totals = Object.assign(base.totals, s.totals || {});
@@ -184,14 +185,21 @@
     }
     return voices[0] || null;
   }
+  function pickVoiceFor(lang) {
+    var want = (lang || 'en').toLowerCase().slice(0, 2);
+    var hit = (voices || []).filter(function (v) { return (v.lang || '').toLowerCase().indexOf(want) === 0; })[0];
+    return hit || null;
+  }
   function speak(text, cb, opts) {
     opts = opts || {};
     if (!ttsOk) { if (opts.onError) opts.onError('no-tts'); if (cb) cb(); return; }
     try { speechSynthesis.cancel(); } catch (e) {}
     var u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-US';
+    u.lang = opts.lang || 'en-US';
     u.rate = opts.rate || S.settings.rate || 0.9;
-    var v = pickVoice(); if (v) u.voice = v;
+    var v = pickVoiceFor(opts.lang || 'en');
+    if (!v && !opts.lang) v = pickVoice();
+    if (v) u.voice = v;
     u.onstart = function () { if (opts.onStart) opts.onStart(); };
     u.onend = function () { if (cb) cb(); };
     u.onerror = function (e) { if (opts.onError) opts.onError((e && e.error) || 'error'); if (cb) cb(); };
@@ -502,8 +510,9 @@
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function toast(msg) {
     var t = document.getElementById('toast');
-    t.textContent = msg; t.classList.add('show');
-    clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, 2200);
+    t.textContent = msg; t.setAttribute('aria-hidden', 'false'); t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('show'); t.setAttribute('aria-hidden', 'true'); }, 2200);
   }
   function go(name, arg) {
     route = { name: name, arg: arg || null };
@@ -557,7 +566,7 @@
   /* ---------- الرئيسية ---------- */
   function viewHome() {
     var t = today();
-    var doneToday = !!S.days[t];
+    var doneToday = !!(S.days[t] && S.days[t].sentence);
     var h = new Date().getHours();
     var hi = h < 5 ? 'لسه صاحي؟' : h < 12 ? 'صباح الخير' : h < 18 ? 'إزاي حالك' : 'مساء الخير';
     var due = dueList().length, total = ITEMS.length;
@@ -576,10 +585,10 @@
     html += '<h1>' + hi + ' يا مصطفى</h1>';
     html += '<div class="muted mb">' + humanDate(t) + ' · ' + (doneToday ? 'جلسة النهاردة خلصت' : 'لسه فاضل جلسة واحدة') + '</div>';
 
-    var inflight = S.inflight && S.inflight.i > 0 && S.inflight.i < S.inflight.steps.length ? S.inflight : null;
+    var inflight = S.inflight && S.inflight.i > 0 && S.inflight.steps && S.inflight.i < S.inflight.steps.length ? S.inflight : null;
     if (inflight) {
       html += '<div class="card" style="border-color:rgba(52,211,153,.5)">' +
-        '<div class="row" style="justify-content:space-between"><div><div style="font-weight:700">جلسة ناقصة</div>' +
+        '<div class="row" style="justify-content:space-between"><div><div style="font-weight:700">' + (inflight.kind === 'zero' ? 'درس الصفر ناقص' : inflight.kind === 'drill' ? 'تمرين جملاتي ناقص' : 'جلسة ناقصة') + '</div>' +
         '<div class="muted" style="font-size:12.5px">وقفت عند ' + inflight.i + ' من ' + inflight.steps.length + '</div></div>' +
         '<button class="btn small primary" id="resumeBtn">كمّل</button></div></div>';
     }
@@ -745,7 +754,7 @@
 
   function zLetterCard(step) {
     var it = zByKey(step.z);
-    var pool = zItems().filter(function (x) { return x.stage === it.stage && x.key !== it.key; });
+    var pool = zItems().filter(function (x) { return x.stage === it.stage && x.key !== it.key && x.sound !== it.sound; });
     var near = shuffle(pool.slice()).slice(0, 2);
     var opts = shuffle([it].concat(near));
     return '<div class="card center">' +
@@ -764,10 +773,14 @@
     function play(rate) {
       played = true;
       // the sound, then the word; the letter's name is written, not spoken
-      speak(it.sound, function () { speak(it.ex, null, { rate: 0.85 }); }, { rate: rate || 0.85 });
+      speak(it.sound, function () { speak(it.ex, null, { rate: 0.85, lang: 'en-US' }); }, { rate: rate || 0.85, lang: 'ar-EG' });
     }
     var pb = document.getElementById('zPlay');
     if (pb) pb.onclick = function () { play(); };
+    if (!ttsOk || !voices.length) {
+      var zc = document.querySelector('#view .card');
+      if (zc) zc.innerHTML += '<div class="pill gold mt" style="font-size:12px">الصوت مش شغال على الجهاز ده. اقرا الصوت المكتوب تحت، واختار الحرف.</div>';
+    }
     var sl2 = document.getElementById('zSlow');
     if (sl2) sl2.onclick = function () { play(0.55); };
     setTimeout(function () { play(); }, 350);
@@ -836,15 +849,16 @@
       }
     }
     var started = false, played = false;
+    var myCard = document.querySelector('#view .card');
     function warn(msg) {
-      var card = document.querySelector('#view .card');
-      if (!card) return;
+      var card = myCard;
+      if (!card || !card.isConnected) return;
       var d = card.querySelector('.audio-warn');
       if (!d) { d = document.createElement('div'); d.className = 'pill gold mt audio-warn'; d.style.fontSize = '12px'; card.appendChild(d); }
       d.textContent = msg;
     }
     function clearWarn() {
-      var d = document.querySelector('.audio-warn');
+      var d = myCard && myCard.querySelector ? myCard.querySelector('.audio-warn') : null;
       if (d && d.parentNode) d.parentNode.removeChild(d);
     }
     function play(rate) {
@@ -1433,8 +1447,14 @@
         fb.innerHTML = '<div class="card"><div class="row"><div style="font-size:20px">' + (ok ? ICO.check : ICO.bulb) + '</div>' +
           '<div style="font-weight:600">' + (ok ? 'أحسنت' : 'الرد ده ' + (toneLabel[chosen.tone] || 'مش مناسب')) + '</div></div>' +
           '<div class="muted mt">' + esc(chosen.why) + '</div>' +
-          (/فلوس|سعر|دولار|جنيه|price|cost|dollar|twenty|fee|pay/i.test(chosen.t + ' ' + (chosen.why || '') + ' ' + sc.msg)
-            ? '<div class="muted" style="font-size:12px;margin-top:6px">طلب فلوس لشغل زيادة عن المتفق عليه مش غلط. الغلط في النبرة: قول السعر بهدوء وسبب واضح.</div>' : '') +
+          (sc.note === 'extra' ? '<div class="muted" style="font-size:12px;margin-top:6px">طلب فلوس لشغل زيادة عن المتفق عليه مش غلط. الغلط في النبرة: قول السعر بهدوء وسبب واضح.</div>' : '') +
+          (sc.note === 'price' ? '<div class="muted" style="font-size:12px;margin-top:6px">لما تتفاوض على السعر: قول رقمك وسبب قصير. متبدأش بخصم قبل ما تفهم الشغل.</div>' : '') +
+          (sc.note === 'pay' ? '<div class="muted" style="font-size:12px;margin-top:6px">قول طريقة الدفع بوضوح مرة واحدة، وسيب الباب مفتوح لبديل.</div>' : '') +
+          (ok && chosen.model !== true && sc.opts.some(function (o) { return o.ok && o.model; })
+            ? '<div class="divider"></div><div class="muted" style="font-size:12.5px">الأفضل كان:</div>' +
+              '<div class="en mt" style="font-size:15px">' + esc(sc.opts.filter(function (o) { return o.ok && o.model; })[0].t) + '</div>' +
+              '<div class="muted" style="font-size:12px">' + esc(sc.opts.filter(function (o) { return o.ok && o.model; })[0].why || '') + '</div>'
+            : '') +
           (ok ? '' : '<div class="divider"></div><div class="muted" style="font-size:12.5px">الأفضل كان:</div>' +
             '<div class="en mt" style="font-size:15px">' + esc(right.t) + '</div>' +
             '<div class="muted">' + esc(right.why) + '</div>') +
@@ -1460,7 +1480,9 @@
             if (fbx) {
               fbx.innerHTML = '<div class="card"><div class="muted" style="font-size:12.5px">ردك اتسجل:</div>' +
                 '<div class="en" style="font-size:15px;margin-top:6px">' + esc(txt) + '</div>' +
-                '<div class="muted" style="font-size:12px;margin-top:8px">تلاقيه في صفحة التقدم، وتقدر تقارنه بالرد النموذجي.</div>' +
+                '<div class="divider"></div><div class="muted" style="font-size:12.5px">الرد النموذجي:</div>' +
+                '<div class="en" style="font-size:15px;margin-top:4px">' + esc(right.t) + '</div>' +
+                '<div class="muted" style="font-size:12px;margin-top:4px">' + esc(right.why || '') + '</div>' +
                 '<button class="btn primary mt" id="nextBtn2b">كمّل</button></div>';
               var nb3 = document.getElementById('nextBtn2b');
               if (nb3) nb3.onclick = function () { nb3.disabled = true; next(); };
@@ -1499,6 +1521,30 @@
     var t = today();
     if (sess && sess.kind === 'zero') {
       S.zero.sessions = (S.zero.sessions || 0) + 1;
+      var tz = today();
+      var prevZ = S.days[tz] || { items: 0, answers: 0, ok: 0, secs: 0, keys: [], firstN: 0, firstOk: 0 };
+      var zAnswers = (sess.tally && sess.tally.answers) || 0;
+      var zOk = (sess.tally && sess.tally.ok) || 0;
+      var zKeys = {};
+      (prevZ.keys || []).forEach(function (k) { zKeys[k] = 1; });
+      (sess.items || []).forEach(function (k) { zKeys[k] = 1; });
+      S.days[tz] = {
+        sentence: !!prevZ.sentence, zero: true,
+        items: Math.max(prevZ.items || 0, (sess.items || []).length),
+        answers: (prevZ.answers || 0) + zAnswers,
+        ok: (prevZ.ok || 0) + zOk,
+        firstN: (prevZ.firstN || 0) + zAnswers,
+        firstOk: (prevZ.firstOk || 0) + zOk,
+        keys: Object.keys(zKeys),
+        secs: (prevZ.secs || 0) + Math.round((Date.now() - sess.start) / 1000)
+      };
+      if (S.streak.last !== tz) {
+        var gapZ = S.streak.last ? daysBetween(S.streak.last, tz) : -1;
+        if (gapZ === 1) S.streak.n = S.streak.n + 1;
+        else if (gapZ === 2 && S.streak.n > 0 && useFreeze()) S.streak.n = S.streak.n + 1;
+        else S.streak.n = 1;
+        S.streak.last = tz;
+      }
       var totalZ = zItems().length, learnedZ = zLearned();
       var secsZ = Math.round((Date.now() - sess.start) / 1000);
       S.totals.sessions++;
@@ -1509,7 +1555,7 @@
         '<div class="muted">' + sess.items.length + ' حرف · ' + (secsZ < 60 ? 'أقل من دقيقة' : minsLabel(Math.round(secsZ / 60))) + '</div>' +
         '<div class="stat mt2"><div><div class="n">' + learnedZ + '</div><div class="l">حرف عرفته</div></div>' +
         '<div><div class="n">' + totalZ + '</div><div class="l">إجمالي الحروف والأصوات</div></div></div>' +
-        '<div class="card" style="text-align:right"><div class="muted">الدرس ده مش بيحسب جلسة النهاردة. جلسة الجمل مستنياك لوحدها.</div></div>' +
+        '<div class="card" style="text-align:right"><div class="muted">الدرس ده اتحسب في يومك وفي الستريك، وجلسة الجمل لسه مستنياك لوحدها.</div></div>' +
         '<button class="btn primary" id="homeBtn">تمام، ارجع للرئيسية</button></div>';
       sess = null; route = { name: 'done', arg: null };
       save(); updateHeader();
@@ -1562,6 +1608,7 @@
     if (sess && sess.tally && sess.tally.first) { firstN = sess.tally.first.answers; firstOk = sess.tally.first.ok; }
     else { firstN = gradedN; firstOk = gradedOk; }
     S.days[t] = {
+      sentence: true,
       items: Math.max(prev.items, newItems),
       answers: (prev.answers || 0) + gradedN,
       ok: (prev.ok || 0) + gradedOk,
@@ -1789,7 +1836,7 @@
       '<h1>من الصفر</h1><div class="muted mb">كل حرف بتسمعه، وتشوف صورته، وتختار شكله. مفيش جملة إنجليزي مطلوب منك تقراها.</div>';
     (window.ZERO || []).forEach(function (st) {
       var items = st.items || [];
-      var done = items.filter(function (it) { var x = S.zero.items['zero:' + st.id + ':' + it.k]; return x && x.correct >= 2; }).length;
+      var done = items.filter(function (it) { var x = S.zero.items['zero:' + st.id + ':' + it.k]; return x && x.correct >= 1; }).length;
       html += '<div class="card"><div class="row" style="justify-content:space-between"><div><div style="font-weight:700">' + esc(st.title) + '</div>' +
         '<div class="muted" style="font-size:12.5px">' + esc(st.sub) + '</div></div><div class="pill ' + (done === items.length ? 'green' : '') + '">' + done + '/' + items.length + '</div></div>' +
         '<div class="bar mt"><i style="width:' + Math.round(100 * done / Math.max(1, items.length)) + '%"></i></div></div>';
@@ -1918,14 +1965,13 @@
     var BT = (S.byTypeFirst && Object.keys(S.byTypeFirst).length) ? S.byTypeFirst : (S.byType || {});
     var btLabels = [['listen', 'استماع'], ['reading', 'قراءة (مفيش صوت)'], ['meaning', 'معنى'], ['build', 'ترتيب'], ['speak', 'نطق'], ['produce', 'كتابة'], ['brief', 'بريف'], ['scenario', 'رد على عميل']];
     var btRows = btLabels.filter(function (x) { return BT[x[0]] && BT[x[0]].answers; });
-    if (btRows.length) {
-      if (zItems().length) {
+    if (zItems().length) {
       var zT2 = zItems().length, zD2 = zLearned();
-      html += '';
       html += '<div class="card"><h2>من الصفر</h2>' +
         '<div class="row" style="justify-content:space-between"><div class="muted">حروف وأصوات عرفتها</div><div style="font-weight:700">' + zD2 + ' من ' + zT2 + '</div></div>' +
         '<div class="bar mt"><i style="width:' + Math.round(100 * zD2 / zT2) + '%"></i></div></div>';
     }
+    if (btRows.length) {
     html += '<div class="card"><h2>الصح حسب النوع</h2><div class="muted mb" style="font-size:12px">من أول محاولة، زي الرقم اللي فوق.</div>';
       btRows.forEach(function (x) {
         var v = BT[x[0]];
@@ -1948,7 +1994,8 @@
     if ((S.replies || []).length) {
       html += '<div class="card"><h2>ردودك على العملاء</h2>';
       (S.replies || []).slice(0, 3).forEach(function (r) {
-        html += '<div class="itemrow" style="display:block"><div class="muted" style="font-size:11.5px">' + esc(r.d) + ' · ' + esc((r.q || '').slice(0, 60)) + '…</div>' +
+        html += '<div class="itemrow" style="display:block"><div class="muted" style="font-size:11.5px;direction:ltr;text-align:left">' + esc(r.d) + '</div>' +
+          '<div class="muted" style="font-size:12px;direction:ltr;text-align:left;margin-top:2px">' + esc((r.q || '').slice(0, 60)) + '…</div>' +
           '<div class="en" style="font-size:13.5px;margin-top:4px">' + esc(r.t) + '</div></div>';
       });
       html += '</div>';

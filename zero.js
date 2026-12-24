@@ -15,7 +15,7 @@ window.ZERO = [
     { k: 'l', letter: 'L', say: 'el', sound: 'ل', ex: 'lion', exAr: 'أسد', emoji: '🦁' },
     { k: 'm', letter: 'M', say: 'em', sound: 'م', ex: 'milk', exAr: 'لبن', emoji: '🥛' },
     { k: 'n', letter: 'N', say: 'en', sound: 'ن', ex: 'nose', exAr: 'مناخير', emoji: '👃' },
-    { k: 'o', letter: 'O', say: 'oh', sound: 'أو', ex: 'orange', exAr: 'برتقانة', emoji: '🍊' },
+    { k: 'o', letter: 'O', say: 'oh', sound: 'أو', ex: 'open', exAr: 'يفتح', emoji: '🚪' },
     { k: 'p', letter: 'P', say: 'pee', sound: 'پ', ex: 'pen', exAr: 'قلم', emoji: '🖊️' },
     { k: 'q', letter: 'Q', say: 'kyoo', sound: 'كْو', ex: 'queen', exAr: 'ملكة', emoji: '👑' },
     { k: 'r', letter: 'R', say: 'ar', sound: 'ر', ex: 'rice', exAr: 'رز', emoji: '🍚' },

@@ -1275,7 +1275,8 @@ window.SCENARIOS = [
     "tone": "soft",
     "why": "نزّلت سعرك على طول من غير مقابل."
    }
-  ]
+  ],
+  "note": "price"
  },
  {
   "msg": "The video is too long for Instagram.",
@@ -1303,7 +1304,8 @@ window.SCENARIOS = [
    {
     "t": "Yes, I'll add English subtitles. Do you want them as a separate file too?",
     "ok": true,
-    "why": "وافقت وسألت سؤال يوضح المطلوب."
+    "why": "وافقت وسألت سؤال يوضح المطلوب.",
+    "model": true
    },
    {
     "t": "Sure, I'll try.",
@@ -1316,7 +1318,8 @@ window.SCENARIOS = [
     "tone": "direct",
     "why": "صريح ومباشر: قلت السعر بهدوء من غير ما تزعل العميل. الشغل الزيادة بيتحاسب."
    }
-  ]
+  ],
+  "note": "extra"
  },
  {
   "msg": "We need it by Friday.",
@@ -1376,7 +1379,8 @@ window.SCENARIOS = [
     "tone": "vague",
     "why": "مفيش رقم، فالعميل هيضغط تاني."
    }
-  ]
+  ],
+  "note": "price"
  },
  {
   "msg": "Can we see a draft first?",
@@ -1384,7 +1388,8 @@ window.SCENARIOS = [
    {
     "t": "Of course. I'll send a rough cut tomorrow and wait for your notes.",
     "ok": true,
-    "why": "وافقت وحددت الخطوة الجاية."
+    "why": "وافقت وحددت الخطوة الجاية.",
+    "model": true
    },
    {
     "t": "Drafts cost extra.",
@@ -1397,7 +1402,8 @@ window.SCENARIOS = [
     "tone": "vague",
     "why": "مفيش ميعاد."
    }
-  ]
+  ],
+  "note": "extra"
  },
  {
   "msg": "Sorry, we went with someone else.",
@@ -1437,9 +1443,10 @@ window.SCENARIOS = [
     "tone": "pushy",
     "why": "شروط ضيقة من غير سبب."
    }
-  ]
+  ],
+  "note": "pay"
  }
-];
+];;
 
 window.BRIEFS = [
  {
