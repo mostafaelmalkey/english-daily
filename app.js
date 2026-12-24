@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v43 · 2026-12-24';
+  var APP_V = 'v44 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -652,10 +652,10 @@
     var zTotal = zItems().length, zDone = zLearned();
     var brandNew = !Object.keys(S.days || {}).length && zDone === 0;
     var zLi = zLessonIdx(), zFree = zFreeN(), zLs = window.ZLESSONS || [];
-    if (zTotal && zLi < zFree) {
+    if (zTotal && zLi < zLs.length) {
       var Lnow = zLs[zLi] || {};
       zeroBlock += '<div class="card" style="border-color:rgba(96,165,250,.45)"><div class="row" style="justify-content:space-between">' +
-        '<div><div style="font-weight:700">' + (brandNew ? 'ابدأ من هنا' : 'من الصفر') + ' · الدرس ' + (zLi + 1) + ' من ' + zFree + '</div>' +
+        '<div><div style="font-weight:700">' + (brandNew ? 'ابدأ من هنا' : 'من الصفر') + ' · الدرس ' + (zLi + 1) + ' من ' + zLs.length + '</div>' +
         '<div class="muted" style="font-size:12.5px">' + esc(Lnow.sub || '') + '</div></div>' +
         '<button class="btn small primary" id="zeroBtn">ابدأ الدرس</button></div>' +
         '<div class="bar mt"><i style="width:' + Math.round(100 * zDone / zTotal) + '%"></i></div>' +
