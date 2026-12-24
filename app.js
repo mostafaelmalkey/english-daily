@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v31 · 2026-12-24';
+  var APP_V = 'v33 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -1418,7 +1418,7 @@
     var sc = SCEN[step.scen];
     var toneLabel = { pushy: 'نبرة ضاغطة أو متسرّعة', soft: 'متنازل زيادة', vague: 'غامض' };
     var right = null;
-    sc.opts.forEach(function (o) { if (o.ok) right = o; });
+    right = sc.opts.filter(function (o) { return o.ok; })[0] || sc.opts[0];
     Array.prototype.forEach.call(document.querySelectorAll('#opts .opt'), function (b) {
       b.onclick = function () {
         var i = +b.getAttribute('data-i');
@@ -1433,7 +1433,8 @@
         fb.innerHTML = '<div class="card"><div class="row"><div style="font-size:20px">' + (ok ? ICO.check : ICO.bulb) + '</div>' +
           '<div style="font-weight:600">' + (ok ? 'أحسنت' : 'الرد ده ' + (toneLabel[chosen.tone] || 'مش مناسب')) + '</div></div>' +
           '<div class="muted mt">' + esc(chosen.why) + '</div>' +
-          '<div class="muted" style="font-size:12px;margin-top:6px">طلب فلوس لشغل زيادة عن المتفق عليه مش غلط. الغلط في النبرة: قول السعر بهدوء وسبب واضح.</div>' +
+          (/فلوس|سعر|دولار|جنيه|price|cost|dollar|twenty|fee|pay/i.test(chosen.t + ' ' + (chosen.why || '') + ' ' + sc.msg)
+            ? '<div class="muted" style="font-size:12px;margin-top:6px">طلب فلوس لشغل زيادة عن المتفق عليه مش غلط. الغلط في النبرة: قول السعر بهدوء وسبب واضح.</div>' : '') +
           (ok ? '' : '<div class="divider"></div><div class="muted" style="font-size:12.5px">الأفضل كان:</div>' +
             '<div class="en mt" style="font-size:15px">' + esc(right.t) + '</div>' +
             '<div class="muted">' + esc(right.why) + '</div>') +
