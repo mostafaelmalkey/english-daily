@@ -7,6 +7,7 @@
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
+    freeze: { n: 2, m: '' },   /* فريز الستريك: اتنين كل شهر */
     days: {},            /* '2026-12-24': {items:6, answers:12, ok:9, secs:300} */
     items: {},           /* 'edit:0': {seen,correct,wrong,ivl,due,best} */
     totals: { answers: 0, correct: 0, speakN: 0, speakSum: 0, sessions: 0 },
@@ -23,6 +24,7 @@
       var s = JSON.parse(raw);
       var base = clone(DEFAULT);
       base.streak = s.streak || base.streak;
+      base.freeze = s.freeze || base.freeze;
       base.days = s.days || {};
       base.items = s.items || {};
       base.totals = Object.assign(base.totals, s.totals || {});
@@ -47,6 +49,17 @@
     var pa = a.split('-'), pb = b.split('-');
     var da = new Date(+pa[0], +pa[1] - 1, +pa[2]), db = new Date(+pb[0], +pb[1] - 1, +pb[2]);
     return Math.round((db - da) / 86400000);
+  }
+  function freezeLeft() {
+    var m = today().slice(0, 7);
+    if (!S.freeze || S.freeze.m !== m) S.freeze = { n: 2, m: m };
+    return S.freeze.n;
+  }
+  function useFreeze() {
+    freezeLeft();
+    if (S.freeze.n <= 0) return false;
+    S.freeze.n--;
+    return true;
   }
   function dayName(k) {
     var p = k.split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2]);
@@ -938,8 +951,12 @@
       ok: (prev.ok || 0) + gradedOk,
       secs: (prev.secs || 0) + secs
     };
+    var usedFreeze = false;
     if (S.streak.last !== t) {
-      S.streak.n = (S.streak.last && daysBetween(S.streak.last, t) === 1) ? S.streak.n + 1 : 1;
+      var gap = S.streak.last ? daysBetween(S.streak.last, t) : -1;
+      if (gap === 1) { S.streak.n = S.streak.n + 1; }
+      else if (gap === 2 && S.streak.n > 0 && useFreeze()) { S.streak.n = S.streak.n + 1; usedFreeze = true; }
+      else { S.streak.n = 1; }
       S.streak.last = t;
     }
     if (sess && sess.results) {
@@ -966,6 +983,7 @@
       '<div><div class="n">' + due + '</div><div class="l">مستنية مراجعة</div></div>' +
       '<div><div class="n">' + ITEMS.filter(function (i) { return mastered(i.key); }).length + '</div><div class="l">متقن</div></div>' +
       '</div>' +
+      (usedFreeze ? '<div class="card" style="text-align:right;border-color:rgba(52,211,153,.45)"><div class="muted">غبت يوم، فالفريز حفظلك الستريك. فاضلك ' + S.freeze.n + ' فريز الشهر ده.</div></div>' : '') +
       '<div class="card" style="text-align:right"><div class="muted">بكرة الصبح هتلاقي جلسة جديدة جاهزة، وفيها مراجعة للجمل اللي ضاعت منك.</div></div>' +
       '<button class="btn primary" id="homeBtn">تمام، ارجع للرئيسية</button>' +
       '</div>';
@@ -1136,6 +1154,7 @@
       '<div><div class="n">' + days.length + '</div><div class="l">يوم اتدربت</div></div>' +
       '<div><div class="n">' + acc + '٪</div><div class="l">نسبة الصح</div></div></div>';
 
+    html += '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div style="font-weight:700">فريز الستريك: ' + freezeLeft() + ' من 2</div><div class="muted" style="font-size:12.5px;margin-top:3px">لو غبت يوم واحد، الفريز بيحافظ على الستريك بدل ما يرجع صفر. بيتجدد أول كل شهر.</div></div></div>';
     html += '<div class="card"><h2>الأسبوع ده</h2><div class="week">' +
       week.map(function (w) {
         var a = (S.days[w.k] && S.days[w.k].secs) || 0;

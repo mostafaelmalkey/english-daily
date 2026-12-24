@@ -1,4 +1,4 @@
-const CACHE = 'en7-v12';
+const CACHE = 'en7-v13';
 const SHELL = './index.html';
 self.addEventListener('install', e => {
   self.skipWaiting();

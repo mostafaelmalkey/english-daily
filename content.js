@@ -1503,5 +1503,69 @@ window.BRIEFS = [
     "a": 1
    }
   ]
+ },
+ {
+  "text": "Hey, the export came back at the wrong frame rate and the audio is out of sync by about two frames. Can you resend a ProRes 422 in 25 fps and check the sync on the talking head at 00:12? I need the link before Thursday noon, the client is picking it up then.",
+  "qs": [
+   {
+    "q": "المشكلة إيه؟",
+    "opts": [
+     "الفريم ريت غلط والصوت مش متزامن",
+     "الألوان باهتة",
+     "الفيديو قصير"
+    ],
+    "a": 0
+   },
+   {
+    "q": "عايز إيه بالظبط؟",
+    "opts": [
+     "MP4 صغير",
+     "ProRes 422 بـ25 فريم",
+     "نسخة عمودية"
+    ],
+    "a": 1
+   },
+   {
+    "q": "لازم يخلص إمتى؟",
+    "opts": [
+     "الخميس الظهر",
+     "الجمعة بالليل",
+     "مفيش ديدلاين"
+    ],
+    "a": 0
+   }
+  ]
+ },
+ {
+  "text": "We loved the first cut. Two changes: cut the intro down to 3 seconds, and add the client's logo at the end for 2 seconds. Also remove the two times he says um at 00:34 and 00:51. Keep the music low under the voice. Same deadline, tonight.",
+  "qs": [
+   {
+    "q": "التعديلات إيه؟",
+    "opts": [
+     "قص الإنترو لـ3 ثواني ولوجو في الآخر",
+     "تغيير الموسيقى كلها",
+     "تطويل الإنترو"
+    ],
+    "a": 0
+   },
+   {
+    "q": "هو عايز يشيل إيه؟",
+    "opts": [
+     "أغنية الخلفية",
+     "كلمة um في مكانين",
+     "اللوجو"
+    ],
+    "a": 1
+   },
+   {
+    "q": "الصوت هيبقى إزاي؟",
+    "opts": [
+     "الموسيقى عالية",
+     "الموسيقى واطية تحت الكلام",
+     "مفيش موسيقى"
+    ],
+    "a": 1
+   }
+  ]
  }
 ];
