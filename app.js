@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v30 · 2026-12-24';
+  var APP_V = 'v31 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -366,7 +366,15 @@
     return zItems().filter(function (it) { var x = S.zero.items[it.key]; return x && x.seen > 0 && x.due <= t; });
   }
   function zNew() { return zItems().filter(function (it) { var x = S.zero.items[it.key]; return !x || !x.seen; }); }
-  function zLearned() { return zItems().filter(function (it) { var x = S.zero.items[it.key]; return x && x.correct >= 2; }).length; }
+  function zLearned() { return zItems().filter(function (it) { var x = S.zero.items[it.key]; return x && x.correct >= 1; }).length; }
+  function zToday() {
+    var n = 0;
+    zItems().forEach(function (it) {
+      var x = S.zero.items[it.key];
+      if (x && x.correct >= 1 && x.due && x.due > today()) n++;
+    });
+    return n;
+  }
   function buildZeroSession(size) {
     size = size || 10;
     var stageOrder = (window.ZERO || []).map(function (x) { return x.id; });
@@ -741,25 +749,28 @@
     var near = shuffle(pool.slice()).slice(0, 2);
     var opts = shuffle([it].concat(near));
     return '<div class="card center">' +
-      '<div class="muted mb">' + (it.stage === 'letters' ? 'اسمع الحرف واختار شكله' : 'اسمع الصوت واختار شكله') + '</div>' +
-      '<div style="font-size:64px;font-weight:800;direction:ltr;letter-spacing:2px">' + esc(it.letter) + '</div>' +
-      '<button class="btn primary" id="zPlay" style="width:auto;margin:10px auto 0;padding:12px 20px">' + ICO.say + ' اسمع</button>' +
-      '<div class="muted mt" style="font-size:12.5px">صوته زي «' + esc(it.sound) + '» في ' + esc(it.exAr) + ' ' + esc(it.emoji) + '</div>' +
+      '<div class="muted mb">' + (it.stage === 'letters' ? 'اسمع الصوت واختار الحرف' : 'اسمع الصوت واختار شكله') + '</div>' +
+      '<button class="btn primary" id="zPlay" style="width:auto;margin:0 auto;padding:16px 26px;font-size:18px">' + ICO.say + ' اسمع الصوت</button>' +
+      '<button class="btn small ghost mt" id="zSlow">0.6x أبطأ</button>' +
+      '<div class="muted mt" style="font-size:12.5px">زي «' + esc(it.sound) + '» في ' + esc(it.exAr) + ' ' + esc(it.emoji) + '</div>' +
       '</div>' +
       '<div id="zopts" class="row" style="gap:10px;justify-content:center;flex-wrap:wrap">' +
-      opts.map(function (o) { return '<button class="btn zopt" data-k="' + esc(o.key) + '" style="font-size:26px;min-width:88px;min-height:64px;direction:ltr">' + esc(o.letter) + '</button>'; }).join('') +
+      opts.map(function (o) { return '<button class="opt zopt" data-k="' + esc(o.key) + '" style="font-size:26px;min-width:88px;min-height:64px;direction:ltr">' + esc(o.letter) + '</button>'; }).join('') +
       '</div><div id="fb"></div>';
   }
   function bindZLetter(step) {
     var it = zByKey(step.z);
     var played = false;
-    function play() {
+    function play(rate) {
       played = true;
-      speak(it.letter, function () { speak(it.ex, null, { rate: 0.85 }); }, { rate: 0.8 });
+      // the sound, then the word; the letter's name is written, not spoken
+      speak(it.sound, function () { speak(it.ex, null, { rate: 0.85 }); }, { rate: rate || 0.85 });
     }
     var pb = document.getElementById('zPlay');
-    if (pb) pb.onclick = play;
-    setTimeout(play, 350);
+    if (pb) pb.onclick = function () { play(); };
+    var sl2 = document.getElementById('zSlow');
+    if (sl2) sl2.onclick = function () { play(0.55); };
+    setTimeout(function () { play(); }, 350);
     Array.prototype.forEach.call(document.querySelectorAll('.zopt'), function (b) {
       b.onclick = function () {
         var ok = b.getAttribute('data-k') === it.key;
@@ -778,6 +789,7 @@
           '<div class="mt" style="font-weight:600;color:' + (ok ? 'var(--green)' : 'var(--red)') + '">' + (ok ? 'صح' : 'لأ، ده ' + esc(it.letter)) + '</div>' +
           '<button class="btn primary mt" id="nextBtn">كمّل</button></div>';
         document.getElementById('nextBtn').onclick = next;
+        try { fb.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
       };
     });
   }
@@ -1908,6 +1920,7 @@
     if (btRows.length) {
       if (zItems().length) {
       var zT2 = zItems().length, zD2 = zLearned();
+      html += '';
       html += '<div class="card"><h2>من الصفر</h2>' +
         '<div class="row" style="justify-content:space-between"><div class="muted">حروف وأصوات عرفتها</div><div style="font-weight:700">' + zD2 + ' من ' + zT2 + '</div></div>' +
         '<div class="bar mt"><i style="width:' + Math.round(100 * zD2 / zT2) + '%"></i></div></div>';
