@@ -10,6 +10,7 @@
     days: {},            /* '2026-12-24': {items:6, answers:12, ok:9, secs:300} */
     items: {},           /* 'edit:0': {seen,correct,wrong,ivl,due,best} */
     totals: { answers: 0, correct: 0, speakN: 0, speakSum: 0, sessions: 0 },
+    custom: [],
     settings: { rate: 0.9, voice: '', autoPlay: true }
   };
   var S = load();
@@ -27,6 +28,7 @@
       base.totals = Object.assign(base.totals, s.totals || {});
       base.settings = Object.assign(base.settings, s.settings || {});
       base.inflight = s.inflight || null;
+      base.custom = s.custom || [];
       base.seenIntro = !!s.seenIntro;
       return base;
     } catch (e) { return clone(DEFAULT); }
@@ -69,6 +71,28 @@
     });
   });
   var SCEN = window.SCENARIOS || [];
+
+  function registerCustom() {
+    (S.custom || []).forEach(function (c, i) {
+      var key = 'mine:' + c.id;
+      if (BYKEY[key]) return;
+      var o = { key: key, en: c.en, ar: c.ar, tip: c.tip || '', near: [], nearAr: [], unit: 'mine', unitTitle: 'جملاتي', idx: i };
+      ITEMS.push(o); BYKEY[key] = o;
+    });
+  }
+  registerCustom();
+
+  function otherText(exclude, field, n) {
+    var pool = ITEMS.filter(function (x) { return x.key !== exclude.key && x[field]; });
+    var out = [], guard = 0;
+    while (out.length < n && guard++ < 120) {
+      var c = pool[Math.floor(Math.random() * pool.length)];
+      if (!c || !c[field] || c[field] === exclude[field]) continue;
+      if (out.indexOf(c[field]) >= 0) continue;
+      out.push(c[field]);
+    }
+    return out;
+  }
 
   function st(key) {
     if (!S.items[key]) S.items[key] = { seen: 0, correct: 0, wrong: 0, ivl: 0, due: today(), best: 0 };
@@ -319,6 +343,7 @@
     else if (route.name === 'session') viewSession();
     else if (route.name === 'library') viewLibrary();
     else if (route.name === 'unit') viewUnit(route.arg);
+    else if (route.name === 'add') viewAdd();
     else if (route.name === 'stats') viewStats();
     else if (route.name === 'settings') viewSettings();
   }
@@ -464,7 +489,8 @@
 
   function listenCard(step) {
     var it = BYKEY[step.item];
-    var opts = shuffle([{ t: it.en, ok: 1 }].concat(it.near.map(function (n) { return { t: n, ok: 0 }; })));
+    var near = (it.near && it.near.length === 2) ? it.near : otherText(it, 'en', 2);
+    var opts = shuffle([{ t: it.en, ok: 1 }].concat(near.map(function (n) { return { t: n, ok: 0 }; })));
     return '<div class="card center">' +
       '<div class="muted mb">اسمع الجملة واختار اللي سمعته بالظبط</div>' +
       '<button class="btn primary" id="playBtn" style="width:auto;margin:0 auto 6px;padding:14px 22px">' + ICO.say + ' اسمع تاني</button>' +
@@ -516,7 +542,8 @@
 
   function meaningCard(step) {
     var it = BYKEY[step.item];
-    var opts = shuffle([{ t: it.ar, ok: 1 }].concat(it.nearAr.map(function (n) { return { t: n, ok: 0 }; })));
+    var nearA = (it.nearAr && it.nearAr.length === 2) ? it.nearAr : otherText(it, 'ar', 2);
+    var opts = shuffle([{ t: it.ar, ok: 1 }].concat(nearA.map(function (n) { return { t: n, ok: 0 }; })));
     return '<div class="card">' +
       '<div class="muted mb">يعني إيه بالظبط؟</div>' +
       '<div class="en big">' + esc(it.en) + '</div>' +
@@ -953,7 +980,15 @@
 
   /* ---------- المكتبة ---------- */
   function viewLibrary() {
-    var html = '<h1>المكتبة</h1><div class="muted mb">6 وحدات · ' + ITEMS.length + ' جملة</div>';
+    var html = '<h1>المكتبة</h1><div class="muted mb">' + (6 + ((S.custom || []).length ? 1 : 0)) + ' وحدات · ' + ITEMS.length + ' جملة</div>';
+    html += '<button class="btn primary mb" id="addBtn">+ ضيف جملة من رسالة عميل</button>';
+    if ((S.custom || []).length) {
+      var mine = S.custom.length;
+      html += '<div class="card tight"><div class="unitrow" data-unit="mine" style="border:0;padding:0">' +
+        '<div class="ico">' + ICO.chat + '</div>' +
+        '<div class="txt"><div class="nm">جملاتي</div><div class="sub">الجمل اللي ضفتها انت</div></div>' +
+        '<div class="pill">' + mine + '</div></div></div>';
+    }
     (window.UNITS || []).forEach(function (u) {
       var keys = u.items.map(function (_, i) { return u.id + ':' + i; });
       var done = keys.filter(learned).length;
@@ -966,6 +1001,7 @@
         '<div class="bar" style="margin-top:10px"><i style="width:' + Math.round(100 * done / keys.length) + '%"></i></div></div>';
     });
     view.innerHTML = '<div class="fade">' + html + '</div>';
+    document.getElementById('addBtn').onclick = function () { go('add'); };
     Array.prototype.forEach.call(document.querySelectorAll('[data-unit]'), function (r) {
       r.onclick = function () { go('unit', r.getAttribute('data-unit')); };
     });
@@ -991,7 +1027,34 @@
     return { edit: ICO.film, client: ICO.chat, call: ICO.call, daily: ICO.cup, sounds: ICO.sound, work: ICO.bag }[id] || ICO.bag;
   }
 
+  function viewAdd() {
+    var html = '<button class="btn small ghost" id="backBtn" style="margin-bottom:12px">→ رجوع</button>' +
+      '<h1>ضيف جملة</h1>' +
+      '<div class="muted mb">خد جملة من رسالة عميل حقيقية، وحطها هنا. هتدخل جلساتك زي أي جملة.</div>' +
+      '<div class="card">' +
+      '<div class="muted" style="font-size:12.5px">الجملة بالإنجليزي</div>' +
+      '<input id="addEn" dir="ltr" placeholder="e.g. Could you send the logo as a PNG?" style="width:100%;margin-top:6px;padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:15px;font-family:inherit">' +
+      '<div class="muted mt" style="font-size:12.5px">معناها بالمصري</div>' +
+      '<input id="addAr" placeholder="مثال: ممكن تبعت اللوجو PNG؟" style="width:100%;margin-top:6px;padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:15px;font-family:inherit">' +
+      '<button class="btn primary mt" id="saveBtn">حفظ الجملة</button>' +
+      '</div>';
+    view.innerHTML = '<div class="fade">' + html + '</div>';
+    document.getElementById('backBtn').onclick = function () { go('library'); };
+    document.getElementById('saveBtn').onclick = function () {
+      var en = (document.getElementById('addEn').value || '').trim();
+      var ar = (document.getElementById('addAr').value || '').trim();
+      if (en.length < 4 || ar.length < 2) { toast('اكتب الجملة ومعناها'); return; }
+      S.custom = S.custom || [];
+      S.custom.push({ id: Date.now().toString(36), en: en, ar: ar });
+      save();
+      registerCustom();
+      toast('اتضافت');
+      go('library');
+    };
+  }
+
   function viewUnit(uid) {
+    if (uid === 'mine') return viewMine();
     var u = (window.UNITS || []).filter(function (x) { return x.id === uid; })[0];
     if (!u) { go('library'); return; }
     var html = '<button class="btn small ghost" id="backBtn" style="margin-bottom:12px">→ رجوع</button>' +
@@ -1013,6 +1076,43 @@
   }
 
   /* ---------- التقدم ---------- */
+  function viewMine() {
+    var list = S.custom || [];
+    var html = '<button class="btn small ghost" id="backBtn" style="margin-bottom:12px">→ رجوع</button>' +
+      '<h1>جملاتي</h1><div class="muted mb">' + list.length + ' جملة ضفتها انت</div><div class="card">';
+    if (!list.length) html += '<div class="muted">لسه مفيش. اضغط "+ ضيف جملة" في المكتبة.</div>';
+    list.forEach(function (c) {
+      var s = S.items['mine:' + c.id];
+      var cls = !s || !s.seen ? 'new' : (mastered('mine:' + c.id) ? 'mastered' : 'learning');
+      html += '<div class="itemrow" data-row="' + esc(c.id) + '" style="cursor:pointer"><div class="dot ' + cls + '"></div>' +
+        '<div style="flex:1;min-width:0"><div class="en" style="font-size:14.5px">' + esc(c.en) + '</div>' +
+        '<div class="muted" style="font-size:12px">' + esc(c.ar) + '</div></div>' +
+        '<button class="btn small ghost" data-say="' + esc(c.id) + '" aria-label="اسمع الجملة">' + ICO.say + '</button>' +
+        '<button class="btn small ghost" data-del="' + esc(c.id) + '" aria-label="امسح الجملة">✕</button></div>';
+    });
+    html += '</div>';
+    view.innerHTML = '<div class="fade">' + html + '</div>';
+    document.getElementById('backBtn').onclick = function () { go('library'); };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-row]'), function (r) {
+      r.onclick = function () { var c = (S.custom || []).filter(function (x) { return x.id === r.getAttribute('data-row'); })[0]; if (c) speak(c.en); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-say]'), function (b) {
+      b.onclick = function (e) { e.stopPropagation(); var c = (S.custom || []).filter(function (x) { return x.id === b.getAttribute('data-say'); })[0]; if (c) speak(c.en); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-del]'), function (b) {
+      b.onclick = function (e) {
+        e.stopPropagation();
+        var id = b.getAttribute('data-del');
+        if (!confirm('تمسح الجملة دي؟')) return;
+        S.custom = (S.custom || []).filter(function (x) { return x.id !== id; });
+        var k = 'mine:' + id;
+        delete S.items[k]; delete BYKEY[k];
+        ITEMS = ITEMS.filter(function (x) { return x.key !== k; });
+        save(); render(); toast('اتمسحت');
+      };
+    });
+  }
+
   function viewStats() {
     var t = today();
     var days = Object.keys(S.days);
