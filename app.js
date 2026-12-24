@@ -26,6 +26,8 @@
       base.items = s.items || {};
       base.totals = Object.assign(base.totals, s.totals || {});
       base.settings = Object.assign(base.settings, s.settings || {});
+      base.inflight = s.inflight || null;
+      base.seenIntro = !!s.seenIntro;
       return base;
     } catch (e) { return clone(DEFAULT); }
   }
@@ -214,9 +216,10 @@
     if (!picked.length) picked = shuffle(ITEMS.slice()).slice(0, 6);
     picked = shuffle(picked);
     var steps = [];
+    var quiet = !!opts.quiet;
     picked.forEach(function (it, i) {
       steps.push({ type: (i % 2 === 0 ? 'listen' : 'meaning'), item: it.key });
-      steps.push({ type: (i % 2 === 1 ? 'speak' : 'build'), item: it.key });
+      steps.push({ type: quiet ? 'build' : (i % 2 === 1 ? 'speak' : 'build'), item: it.key });
     });
     if (SCEN.length) steps.push({ type: 'scenario', scen: Math.floor(Math.random() * SCEN.length) });
     return { steps: steps, i: 0, right: 0, wrong: 0, start: Date.now(), items: picked.map(function (p) { return p.key; }) };
@@ -311,12 +314,20 @@
     html += '<h1>' + hi + ' يا مصطفى</h1>';
     html += '<div class="muted mb">' + humanDate(t) + ' · ' + (doneToday ? 'جلسة النهاردة خلصت' : 'لسه فاضل جلسة واحدة') + '</div>';
 
+    var inflight = S.inflight && S.inflight.i > 0 && S.inflight.i < S.inflight.steps.length ? S.inflight : null;
+    if (inflight) {
+      html += '<div class="card" style="border-color:rgba(52,211,153,.5)">' +
+        '<div class="row" style="justify-content:space-between"><div><div style="font-weight:700">جلسة ناقصة</div>' +
+        '<div class="muted" style="font-size:12.5px">وقفت عند ' + inflight.i + ' من ' + inflight.steps.length + '</div></div>' +
+        '<button class="btn small primary" id="resumeBtn">كمّل</button></div></div>';
+    }
     if (!doneToday) {
       html += '<div class="card" style="background:linear-gradient(160deg,#16213c,#121a2e)">' +
         '<div class="row" style="justify-content:space-between">' +
         '<div><div class="big">جلسة النهاردة</div><div class="muted">6 جُمل · 5 دقايق · سماع ونطق</div></div>' +
         '<div class="hico">' + ICO.phones + '</div></div>' +
         '<div class="mt2"><button class="btn primary" id="startBtn">يلا نبدأ</button></div>' +
+        '<div class="mt"><button class="btn small ghost" id="quietBtn" style="width:100%">جلسة من غير كلام (مش هتكلم دلوقتي)</button></div>' +
         '<div class="muted center mt" style="font-size:12px">المتصفح هيسألك تسمح بالمايك أول مرة.</div>' +
         '</div>';
     } else {
@@ -352,6 +363,10 @@
       '<div class="muted mt" style="font-size:12.5px">' + known + ' اتقنتهم أو شفتهم · الباقي لسه</div></div>';
 
     view.innerHTML = '<div class="fade">' + html + '</div>';
+    var rb2 = document.getElementById('resumeBtn');
+    if (rb2) rb2.onclick = resumeSession;
+    var qb = document.getElementById('quietBtn');
+    if (qb) qb.onclick = function () { startSession(6, true); };
     var sb = document.getElementById('startBtn');
     if (sb) sb.onclick = function () { startSession(6); };
     var eb = document.getElementById('extraBtn');
@@ -361,8 +376,21 @@
   function hashStr(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
 
   /* ---------- الجلسة ---------- */
-  function startSession(size) {
-    sess = buildSession({ size: size });
+  function startSession(size, quiet) {
+    sess = buildSession({ size: size, quiet: !!quiet });
+    saveInflight();
+    go('session');
+  }
+
+  function saveInflight() {
+    if (sess && sess.i > 0 && sess.i < sess.steps.length) S.inflight = sess;
+    else delete S.inflight;
+    save();
+  }
+
+  function resumeSession() {
+    if (!S.inflight) return;
+    sess = S.inflight;
     go('session');
   }
 
@@ -696,6 +724,7 @@
     setTimeout(function () { nextLock = false; }, 400);
     if (!sess) return;
     sess.i++;
+    saveInflight();
     if (sess.i >= sess.steps.length) sessionDone();
     else render();
   }
@@ -747,7 +776,9 @@
       '<div class="card" style="text-align:right"><div class="muted">بكرة الصبح هتلاقي جلسة جديدة جاهزة، وفيها مراجعة للجمل اللي ضاعت منك.</div></div>' +
       '<button class="btn primary" id="homeBtn">تمام، ارجع للرئيسية</button>' +
       '</div>';
+    delete S.inflight;
     sess = null;
+    save();
     document.getElementById('homeBtn').onclick = function () { go('home'); };
     nav.classList.remove('hidden');
   }
