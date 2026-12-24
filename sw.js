@@ -1,4 +1,4 @@
-const CACHE = 'en7-v23';
+const CACHE = 'en7-v24';
 const SHELL = './index.html';
 const ASSETS = ['./index.html', './app.js', './content.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {

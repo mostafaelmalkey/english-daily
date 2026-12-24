@@ -50,7 +50,16 @@
       return normalize(JSON.parse(raw));
     } catch (e) { return clone(DEFAULT); }
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  var saveWarned = false;
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); }
+    catch (e) {
+      if (!saveWarned) {
+        saveWarned = true;
+        try { toast('مفيش مساحة على الجهاز، فالتقدم مش بيتحفظ. فضّي شوية مساحة أو امسح بيانات مواقع تانية.'); } catch (e2) {}
+      }
+    }
+  }
 
   /* ================= تواريخ ================= */
   function p2(n) { return (n < 10 ? '0' : '') + n; }
@@ -1211,7 +1220,7 @@
 
   function bindScenario(step) {
     var sc = SCEN[step.scen];
-    var toneLabel = { pushy: 'متسرّع وضاغط', soft: 'متنازل زيادة', vague: 'غامض' };
+    var toneLabel = { pushy: 'نبرة ضاغطة أو متسرّعة', soft: 'متنازل زيادة', vague: 'غامض' };
     var right = null;
     sc.opts.forEach(function (o) { if (o.ok) right = o; });
     Array.prototype.forEach.call(document.querySelectorAll('#opts .opt'), function (b) {
@@ -1228,6 +1237,7 @@
         fb.innerHTML = '<div class="card"><div class="row"><div style="font-size:20px">' + (ok ? ICO.check : ICO.bulb) + '</div>' +
           '<div style="font-weight:600">' + (ok ? 'أحسنت' : 'الرد ده ' + (toneLabel[chosen.tone] || 'مش مناسب')) + '</div></div>' +
           '<div class="muted mt">' + esc(chosen.why) + '</div>' +
+          '<div class="muted" style="font-size:12px;margin-top:6px">طلب فلوس لشغل زيادة عن المتفق عليه مش غلط. الغلط في النبرة: قول السعر بهدوء وسبب واضح.</div>' +
           (ok ? '' : '<div class="divider"></div><div class="muted" style="font-size:12.5px">الأفضل كان:</div>' +
             '<div class="en mt" style="font-size:15px">' + esc(right.t) + '</div>' +
             '<div class="muted">' + esc(right.why) + '</div>') +
@@ -1470,7 +1480,7 @@
       '<button class="btn primary mt" id="saveBtn">' + (edit ? 'احفظ التعديل' : 'حفظ الجملة') + '</button>' +
       '</div>';
     view.innerHTML = '<div class="fade">' + html + '</div>';
-    document.getElementById('backBtn').onclick = function () { go('library'); };
+    document.getElementById('backBtn').onclick = function () { go(edit ? 'unit' : 'library', edit ? 'mine' : null); };
     document.getElementById('saveBtn').onclick = function () {
       var en = (document.getElementById('addEn').value || '').trim();
       var ar = (document.getElementById('addAr').value || '').trim();
@@ -1536,12 +1546,14 @@
     list.forEach(function (c) {
       var s = S.items['mine:' + c.id];
       var cls = !s || !s.seen ? 'new' : (mastered('mine:' + c.id) ? 'mastered' : 'learning');
-      html += '<div class="itemrow" data-row="' + esc(c.id) + '" style="cursor:pointer"><div class="dot ' + cls + '"></div>' +
-        '<div style="flex:1;min-width:0"><div class="en" style="font-size:14.5px">' + esc(c.en) + '</div>' +
+      html += '<div class="itemrow" data-row="' + esc(c.id) + '" style="flex-wrap:wrap">' +
+        '<div class="dot ' + cls + '"></div>' +
+        '<div style="flex:1 1 100%;min-width:0"><div class="en" style="font-size:14.5px">' + esc(c.en) + '</div>' +
         '<div class="muted" style="font-size:12px">' + esc(c.ar) + '</div></div>' +
-        '<button class="btn small ghost" data-say="' + esc(c.id) + '" aria-label="اسمع الجملة">' + ICO.say + '</button>' +
-        '<button class="btn small ghost" data-edit="' + esc(c.id) + '" aria-label="عدّل الجملة">✎</button>' +
-        '<button class="btn small ghost" data-del="' + esc(c.id) + '" aria-label="امسح الجملة">✕</button></div>';
+        '<div class="row" style="gap:8px;margin-top:6px">' +
+        '<button class="btn small ghost" data-say="' + esc(c.id) + '" aria-label="اسمع الجملة">' + ICO.say + ' اسمع</button>' +
+        '<button class="btn small ghost" data-edit="' + esc(c.id) + '" aria-label="عدّل الجملة">✎ عدّل</button>' +
+        '<button class="btn small ghost" data-del="' + esc(c.id) + '" aria-label="امسح الجملة">✕ امسح</button></div></div>';
     });
     html += '</div>';
     view.innerHTML = '<div class="fade">' + html + '</div>';
@@ -1552,7 +1564,7 @@
       b.onclick = function (e) { e.stopPropagation(); go('add', b.getAttribute('data-edit')); };
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-row]'), function (r) {
-      r.onclick = function () { var c = (S.custom || []).filter(function (x) { return x.id === r.getAttribute('data-row'); })[0]; if (c) speak(c.en); };
+      r.onclick = function (e) { if (e.target.closest('button')) return; };
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-say]'), function (b) {
       b.onclick = function (e) { e.stopPropagation(); var c = (S.custom || []).filter(function (x) { return x.id === b.getAttribute('data-say'); })[0]; if (c) speak(c.en); };
@@ -1726,14 +1738,31 @@
     };
     document.getElementById('restoreBtn').onclick = function () {
       try {
-        var incoming = JSON.parse(box.value);
-        if (!incoming || !incoming.v) throw new Error('bad');
-        S = normalize(incoming); save(); toast('رجعت'); render();
+        var raw = String(box.value || '')
+          .replace(/[\u200b-\u200f\u202a-\u202e\ufeff]/g, '')
+          .replace(/^\s+|\s+$/g, '');
+        var incoming = JSON.parse(raw);
+        if (!incoming || typeof incoming !== 'object' || !incoming.v) throw new Error('bad');
+        var hasContent = (incoming.streak && incoming.streak.n) || (incoming.days && Object.keys(incoming.days).length)
+          || (incoming.items && Object.keys(incoming.items).length) || (incoming.custom && incoming.custom.length);
+        if (!hasContent) { toast('النسخة دي فاضية، مش هتستبدل تقدمك'); return; }
+        var days = incoming.days && typeof incoming.days === 'object' ? Object.keys(incoming.days).length : 0;
+        var cust = incoming.custom && incoming.custom.length ? incoming.custom.length : 0;
+        var sessions = incoming.totals && typeof incoming.totals.sessions === 'number' ? incoming.totals.sessions : 0;
+        var streak = incoming.streak && typeof incoming.streak.n === 'number' ? incoming.streak.n : 0;
+        if (!confirm('النسخة دي فيها: ستريك ' + streak + ' · ' + days + ' يوم · ' + sessions + ' جلسة · ' + cust + ' جملة من جملاتك.\nهتستبدل اللي على الجهاز دلوقتي. نكمل؟')) return;
+        if (!incoming.settings) incoming.settings = S.settings;
+        S = normalize(incoming);
+        registerCustom();
+        save(); toast('رجعت'); render();
       } catch (e) { toast('النص ده مش نسخة صحيحة'); }
     };
     document.getElementById('resetBtn').onclick = function () {
       if (confirm('هتمسح كل التقدم واليوم ورا يوم. متأكد؟')) {
-        S = clone(DEFAULT); save(); toast('اتمسح'); render();
+        var keepSet = clone(S.settings || {});
+        S = clone(DEFAULT);
+        S.settings = keepSet;
+        save(); toast('اتمسح'); render();
       }
     };
   }
