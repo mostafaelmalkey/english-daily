@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v29 · 2026-12-24';
+  var APP_V = 'v30 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -256,6 +256,17 @@
     }
     return prev[n];
   }
+  var REALWORDS = null;
+  function realWord(w) {
+    if (!w) return false;
+    if (!REALWORDS) {
+      REALWORDS = {};
+      ITEMS.forEach(function (it) {
+        words(it.en).forEach(function (x) { REALWORDS[String(x).toLowerCase().replace(/[^a-z']/g, '')] = 1; });
+      });
+    }
+    return !!REALWORDS[w];
+  }
   function isNeg(w) {
     return ['not', 'never', 'no', "don't", "doesn't", "didn't", "can't", "won't", "isn't", "aren't", "wasn't", "cannot"].indexOf(String(w).toLowerCase().replace(/[^a-z']/g, '')) >= 0;
   }
@@ -270,12 +281,15 @@
     // a one-letter slip should cost one word, not one word plus an extra
     var typos = [], usedS = {};
     for (var k = 0; k < s.length; k++) {
+      var saidW = String(s[k]).toLowerCase().replace(/[^a-z']/g, '');
       if (t.map(function (x) { return x.toLowerCase(); }).indexOf(String(s[k]).toLowerCase()) >= 0) continue;
+      if (realWord(saidW)) continue;
       for (var q = 0; q < t.length; q++) {
         if (al.hits[q]) continue;
         if (missing.indexOf(t[q]) < 0) continue;
-        var tol = t[q].length >= 7 ? 2 : 1;
-        if (editDist(t[q], s[k]) <= tol) {
+        var tw = String(t[q]).toLowerCase().replace(/[^a-z']/g, '');
+        if (tw.length < 6) continue;
+        if (editDist(tw, saidW) <= 1) {
           typos.push({ said: s[k], right: t[q] });
           missing.splice(missing.indexOf(t[q]), 1);
           al.hits[q] = 1;
@@ -285,10 +299,11 @@
       }
     }
     var extraN = Math.max(0, s.length - al.len - typos.length);
-    var score = Math.round(100 * (al.len) / t.length) - Math.min(24, extraN * 4) - typos.length * 4;
+    var ratio2 = (al.len + typos.length) / t.length;
+    var score = Math.round(100 * ratio2) - Math.min(24, extraN * 4) - typos.length * 4;
     score = Math.max(0, Math.min(100, score));
     var negT = t.some(isNeg), negS = s.some(isNeg);
-    var pass = missing.length === 0 && ratio >= 0.85 && extraN <= 1 && score >= 70 && negT === negS;
+    var pass = missing.length === 0 && ratio2 >= 0.85 && extraN <= 1 && score >= 70 && negT === negS;
     return { score: score, hits: al.hits, pass: pass, missing: missing, extra: extraN, typos: typos, negFlip: negT !== negS };
   }
 
@@ -685,6 +700,7 @@
     while (sess.i < sess.steps.length && !stepUsable(sess.steps[sess.i])) sess.i++;
     if (sess.i >= sess.steps.length) { return sessionDone(); }
     var step = sess.steps[sess.i];
+    produceRetry = null;
     var pct = Math.round(100 * sess.i / sess.steps.length);
     var head = '<div class="row" style="justify-content:space-between;margin-bottom:8px">' +
       '<button class="btn small ghost" id="quitBtn" aria-label="اقفل الجلسة" style="padding:6px 10px;min-width:44px;min-height:44px">✕</button>' +
@@ -1211,8 +1227,14 @@
     }).join('');
     var fb = document.getElementById('fb');
     fb.innerHTML = '<div class="card center">' +
-      '<div class="score ' + cls + '">' + r.score + '<span style="font-size:16px;color:var(--muted)">٪</span></div>' +
-      '<div class="muted" style="font-size:12.5px">' + (r.pass ? (typed ? 'كتبتها صح، تمام' : 'نطق واضح، تمام') : r.score >= 55 ? (typed ? 'قريبة، بس فيه كلمات ناقصة أو في ترتيب غلط' : 'قريب، بس فيه كلمات ضاعت') : 'لسه محتاج تمرين على الجملة دي') + '</div>' +
+      ((r.pass && r.typos && r.typos.length)
+        ? '<div class="score ' + cls + '" style="font-size:22px">صح</div>'
+        : '<div class="score ' + cls + '">' + r.score + '<span style="font-size:16px;color:var(--muted)">٪</span></div>') +
+      '<div class="muted" style="font-size:12.5px">' + (r.pass
+        ? (typed ? ((r.typos && r.typos.length) ? 'صح مع غلطة حرف' : 'كتبتها صح، تمام') : 'نطق واضح، تمام')
+        : r.negFlip ? 'المعنى اتقلب: فيه نفي زيادة أو ناقص'
+        : r.score >= 55 ? (typed ? 'قريبة، بس فيه كلمات ناقصة أو في ترتيب غلط' : 'قريب، بس فيه كلمات ضاعت')
+        : 'لسه محتاج تمرين على الجملة دي') + '</div>' +
       (r.missing.length ? '<div class="pill gold mt" style="font-size:12px">ضاعت منك: <span class="en" dir="ltr" style="display:inline">' + esc(r.missing.join(', ')) + '</span></div>' : '') +
       ((r.typos && r.typos.length) ? '<div class="pill gold mt" style="font-size:12px">غلطة حرف: <span class="en" dir="ltr" style="display:inline">' + r.typos.map(function (t2) { return esc(t2.said) + ' ← ' + esc(t2.right); }).join(' · ') + '</span></div>' : '') +
       (r.negFlip ? '<div class="pill gold mt" style="font-size:12px">الجملة اتقلبت معناها: انت كتبت نفي أو شلت نفي.</div>' : '') +
@@ -1224,9 +1246,9 @@
     document.getElementById('nextBtn').onclick = next;
     document.getElementById('againBtn').onclick = function () {
       fb.innerHTML = '';
-      if (produceRetry) { produceRetry(); produceRetry = null; return; }
       var m = document.getElementById('micBtn');
-      if (m) m.click();
+      if (m) { produceRetry = null; m.click(); return; }
+      if (produceRetry) { var fn = produceRetry; produceRetry = null; fn(); }
     };
   }
 
@@ -1405,7 +1427,7 @@
             '<div class="muted">' + esc(right.why) + '</div>') +
           '<div class="divider"></div>' +
           '<div class="muted" style="font-size:12.5px">اكتب ردك انت بكلماتك:</div>' +
-          '<textarea id="replyBox" dir="ltr" placeholder="Type your reply in English" style="width:100%;height:80px;margin-top:6px;border-radius:12px;background:var(--card2);color:var(--text);border:1px solid var(--line);padding:10px;font-size:14px;font-family:inherit"></textarea>' +
+          '<textarea id="replyBox" dir="ltr" placeholder="Type your reply in English" style="width:100%;height:96px;margin-top:6px;border-radius:12px;background:var(--card2);color:var(--text);border:1px solid var(--line);padding:12px;font-size:16px;font-family:inherit"></textarea>' +
           '<div class="row mt"><button class="btn small ghost" id="modelBtn">شوف رد نموذجي</button></div>' +
           '<div class="hidden" id="model" style="margin-top:8px"><div class="en" style="font-size:14px">' + esc(right.t) + '</div>' +
           '<div class="muted" style="font-size:12px">' + esc(right.why) + '</div></div>' +
