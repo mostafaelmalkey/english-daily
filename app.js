@@ -53,10 +53,24 @@
     var da = new Date(+pa[0], +pa[1] - 1, +pa[2]), db = new Date(+pb[0], +pb[1] - 1, +pb[2]);
     return Math.round((db - da) / 86400000);
   }
+  function minsLabel(n) {
+    if (n <= 1) return 'دقيقة';
+    if (n <= 10) return n + ' دقايق';
+    return n + ' دقيقة';
+  }
+  function itemByAr(t) { return ITEMS.filter(function (x) { return x.ar === t; })[0]; }
   function installed() {
     try {
       return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || !!navigator.standalone;
     } catch (e) { return false; }
+  }
+  function streakView() {
+    var t = today();
+    if (!S.streak.last) return { n: 0, freeze: false };
+    var gap = daysBetween(S.streak.last, t);
+    if (gap <= 1) return { n: S.streak.n, freeze: false };
+    if (gap === 2 && S.streak.n > 0 && freezeLeft() > 0) return { n: S.streak.n, freeze: true };
+    return { n: 0, freeze: false };
   }
   function freezeLeft() {
     var m = today().slice(0, 7);
@@ -257,11 +271,13 @@
 
   function buildSession(opts) {
     opts = opts || {};
+    var size = Math.max(2, Math.min(12, opts.size || 6));
     var due = dueList(), nw = shuffle(newList().slice());
-    var picked = due.slice(0, 10);
-    var newCount = Math.max(2, Math.min(6, 12 - picked.length));
+    nw = nw.filter(function (x) { return x.unit === 'mine'; }).concat(nw.filter(function (x) { return x.unit !== 'mine'; }));
+    var picked = due.slice(0, size);
+    var newCount = Math.max(0, size - picked.length);
     picked = picked.concat(nw.slice(0, newCount));
-    if (!picked.length) picked = shuffle(ITEMS.slice()).slice(0, 6);
+    if (!picked.length) picked = shuffle(ITEMS.slice()).slice(0, size);
     picked = shuffle(picked);
     var steps = [];
     var quiet = !!opts.quiet;
@@ -274,6 +290,7 @@
     if (BR.length) steps.push({ type: 'brief', brief: Math.floor(Math.random() * BR.length) });
     if (SCEN.length) steps.push({ type: 'scenario', scen: Math.floor(Math.random() * SCEN.length) });
     return { steps: steps, i: 0, right: 0, wrong: 0, start: Date.now(), requeued: {},
+      tally: { answers: 0, ok: 0 }, planned: steps.length,
       items: picked.map(function (p) { return p.key; }) };
   }
 
@@ -289,6 +306,8 @@
     if (sess) {
       if (!sess.results) { sess.results = {}; sess.base = {}; }
       if (!sess.requeued) sess.requeued = {};
+      if (!sess.tally) sess.tally = { answers: 0, ok: 0 };
+      sess.tally.answers++; if (ok) sess.tally.ok++;
       if (!(key in sess.base)) sess.base[key] = { ivl: s.ivl || 0 };
       if (!(key in sess.results)) { S.totals.answers++; if (ok) S.totals.correct++; }
       sess.results[key] = ok;
@@ -354,7 +373,7 @@
   }
 
   function updateHeader() {
-    var streakN = S.streak.last && daysBetween(S.streak.last, today()) <= 1 ? S.streak.n : 0;
+    var streakN = streakView().n;
     var hs = document.getElementById('hdrStreak');
     hs.innerHTML = ICO.flame + ' <span>' + streakN + '</span>';
   }
@@ -420,23 +439,16 @@
         '</div>';
     }
 
-    if (!installed() && !S.settings.installHintSeen) {
-      html += '<div class="card" style="border-color:rgba(96,165,250,.4)"><div class="row" style="justify-content:space-between;gap:10px">' +
-        '<div><div style="font-weight:700">ثبّت التطبيق على الشاشة</div>' +
-        '<div class="muted" style="font-size:12.5px">يفتح بضغطة واحدة، وبسرعة، ومن غير نت بعد أول مرة.</div></div>' +
-        '<button class="btn small primary" id="howInstall">إزاي؟</button></div>' +
-        '<button class="btn small ghost mt" id="hideInstall" style="width:100%">مش دلوقتي</button></div>';
-    }
     var tmr = ITEMS.filter(function (it) { var x = S.items[it.key]; return x && x.seen > 0 && x.due === addDays(t, 1); }).length;
     if (doneToday && tmr > 0) {
-      html += '<div class="muted mb" style="font-size:13px">بكرة مستنيك ' + tmr + ' جملة للمراجعة.</div>';
+      html += '<div class="muted mb" style="font-size:13px">بكرة مستنيك ' + tmr + ' جمل للمراجعة.</div>';
     }
     if (due > 0 && !doneToday) {
       html += '<div class="muted mb" style="font-size:13px">عندك ' + due + ' جملة مستنية مراجعة، والجلسة هتبدأ بيهم.</div>';
     }
     html += '<div class="stat">' +
-      '<div><div class="n">' + (S.streak.last && daysBetween(S.streak.last, t) <= 1 ? S.streak.n : 0) + '</div><div class="l">يوم ورا يوم</div></div>' +
-      '<div><div class="n">' + known + '</div><div class="l">جملة اتعلمتها</div></div>' +
+      '<div><div class="n">' + streakView().n + '</div><div class="l">يوم ورا يوم</div></div>' +
+      '<div><div class="n">' + known + '</div><div class="l">جملة اتقنتها</div></div>' +
       '<div><div class="n">' + due + '</div><div class="l">مستنية مراجعة</div></div>' +
       '</div>';
 
@@ -447,8 +459,15 @@
       '</div>';
 
     html += '<div class="card"><h2>تقدمك في الـ ' + total + ' جملة</h2><div class="bar"><i style="width:' + Math.round(100 * known / total) + '%"></i></div>' +
-      '<div class="muted mt" style="font-size:12.5px">' + known + ' اتقنتهم أو شفتهم · الباقي لسه</div></div>';
+      '<div class="muted mt" style="font-size:12.5px">' + known + ' اتقنتهم (يعني جاوبتهم صح في يومين مختلفين) · الباقي لسه</div></div>';
 
+    if (!installed() && S.settings.installHintDay !== today()) {
+      html += '<div class="card" style="border-color:rgba(96,165,250,.4)"><div class="row" style="justify-content:space-between;gap:10px">' +
+        '<div><div style="font-weight:700">ثبّت التطبيق على الشاشة</div>' +
+        '<div class="muted" style="font-size:12.5px">يفتح بضغطة واحدة، وبسرعة، ومن غير نت بعد أول مرة.</div></div>' +
+        '<button class="btn small primary" id="howInstall">إزاي؟</button></div>' +
+        '<button class="btn small ghost mt" id="hideInstall" style="width:100%">مش دلوقتي</button></div>';
+    }
     view.innerHTML = '<div class="fade">' + html + '</div>';
     var ib = document.getElementById('introBtn');
     if (ib) ib.onclick = function () { S.seenIntro = true; save(); render(); };
@@ -457,7 +476,7 @@
     var hi2 = document.getElementById('howInstall');
     if (hi2) hi2.onclick = function () { go('settings'); };
     var hideI = document.getElementById('hideInstall');
-    if (hideI) hideI.onclick = function () { S.settings.installHintSeen = true; save(); render(); };
+    if (hideI) hideI.onclick = function () { S.settings.installHintDay = today(); save(); render(); };
     var qb = document.getElementById('quietBtn');
     if (qb) qb.onclick = function () { startSession(6, true); };
     var sb = document.getElementById('startBtn');
@@ -507,7 +526,8 @@
     var pct = Math.round(100 * sess.i / sess.steps.length);
     var head = '<div class="row" style="justify-content:space-between;margin-bottom:8px">' +
       '<button class="btn small ghost" id="quitBtn" aria-label="اقفل الجلسة" style="padding:6px 10px;min-width:44px;min-height:44px">✕</button>' +
-      '<div class="muted" style="font-size:12.5px">' + (sess.i + 1) + ' من ' + sess.steps.length + '</div></div>' +
+      '<div class="muted" style="font-size:12.5px">' + (sess.i + 1) + ' من ' + (sess.planned || sess.steps.length) +
+      (sess.steps.length > (sess.planned || sess.steps.length) ? ' · +' + (sess.steps.length - sess.planned) + ' مراجعة' : '') + '</div></div>' +
       '<div class="bar mb"><i style="width:' + pct + '%"></i></div>';
 
     if (step.type === 'scenario') { view.innerHTML = '<div class="fade">' + head + scenarioCard(step) + '</div>'; bindScenario(step); }
@@ -520,7 +540,7 @@
 
     var q = document.getElementById('quitBtn');
     if (q) q.onclick = function () {
-      if (confirm('تخرج من الجلسة؟ التقدم في الجلسة دي هيضيع.')) { sess = null; go('home'); }
+      if (confirm('تخرج من الجلسة؟ الجلسة بتتحفظ، وهتلاقي "جلسة ناقصة" في الرئيسية وتكمل من عندك.')) { saveInflight(); sess = null; go('home'); }
     };
   }
 
@@ -615,6 +635,15 @@
         });
         grade(it.key, ok);
         feedback(ok, it, '');
+        if (!ok) {
+          var other = itemByAr(b.innerText.trim());
+          var fbx = document.getElementById('fb');
+          if (fbx && other) {
+            fbx.innerHTML += '<div class="card" style="border-color:rgba(148,163,184,.35)"><div class="muted" style="font-size:12.5px">اللي انت اخترته معناه:</div>' +
+              '<div class="en" style="font-size:15px;margin-top:4px">' + esc(other.en) + '</div>' +
+              '<div class="muted" style="font-size:12px;margin-top:4px">وجملة السؤال معناها: ' + esc(it.ar) + '</div></div>';
+          }
+        }
       };
     });
   }
@@ -719,17 +748,21 @@
       var r = compare(it.en, text);
       reveal();
       gradeOnce(!!r.pass);
-      showScore(r, text, it);
+      showScore(r, text, it, 'typed');
     }
-    document.getElementById('checkProd').onclick = function () { evaluate(input.value || ''); };
-    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); evaluate(input.value || ''); } });
+    function submit() {
+      var v = (input.value || '').trim();
+      if (!v) { toast('اكتب الجملة الأول، وبعدين دوس تحقق'); return; }
+      evaluate(v);
+    }
+    document.getElementById('checkProd').onclick = submit;
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
     function revealWithNext() {
       reveal();
       var fb = document.getElementById('fb');
       if (!fb.innerHTML) {
-        fb.innerHTML = '<div class="card"><div class="muted" style="font-size:12.5px">الجملة الصح:</div>' +
-          '<div class="en" style="font-size:16px;margin-top:4px">' + esc(it.en) + '</div>' +
-          '<div class="muted" style="font-size:12.5px;margin-top:6px">هترجعلك تاني في آخر الجلسة.</div>' +
+        fb.innerHTML = '<div class="card">' +
+          '<div class="muted" style="font-size:12.5px">هترجعلك تاني في آخر الجلسة.</div>' +
           '<button class="btn primary mt" id="nextBtn">كمّل</button></div>';
         var n = document.getElementById('nextBtn');
         n.onclick = function () { n.disabled = true; next(); };
@@ -741,7 +774,25 @@
       if (recBusy) return;
       mic.textContent = 'بتسمعك...';
       startRec.target = it.en;
-      startRec(function (text) { evaluate(text); }, function () { mic.textContent = 'قولها بالمايك'; });
+      startRec(function (text) { mic.textContent = 'قولها بالمايك'; if (text) evaluate(text); },
+        function (err) {
+          mic.textContent = 'قولها بالمايك';
+          var msg = (err === 'not-allowed' || err === 'service-not-allowed')
+            ? 'المايك مقفول. من إعدادات المتصفح: الموقع ده ← المايك ← السماح، وبعدين جرب تاني.'
+            : err === 'no-speech' ? 'مسمعتش حاجة. جرب تاني وقولها أوضح.'
+            : err === 'timeout' ? 'مسمعتش حاجة، جرب تاني.' : 'حصلت مشكلة في المايك.';
+          var fb = document.getElementById('fb');
+          if (fb && !fb.innerHTML) {
+            fb.innerHTML = '<div class="card"><div class="muted" style="font-size:13px">' + msg + '</div>' +
+              '<div class="muted mt" style="font-size:12.5px">الخطوة دي مش هتتحسب غلط. اكتبها، أو قولها بصوت عالي واحسبها لنفسك.</div>' +
+              '<div class="row mt"><button class="btn small ghost" id="retryMic2">جرب المايك تاني</button>' +
+              '<button class="btn small primary" id="saidLoud2">قلتها بصوت عالي</button></div></div>';
+            var rm = document.getElementById('retryMic2');
+            if (rm) rm.onclick = function () { fb.innerHTML = ''; mic.click(); };
+            var sl = document.getElementById('saidLoud2');
+            if (sl) sl.onclick = function () { fb.innerHTML = ''; reveal(); gradeOnce(true); next(); };
+          }
+        });
     };
   }
 
@@ -833,7 +884,8 @@
     };
   }
 
-  function showScore(r, said, it) {
+  function showScore(r, said, it, mode) {
+    var typed = mode === 'typed';
     var cls = r.pass ? 'good' : r.score >= 55 ? 'mid' : 'bad';
     var t = words(it.en);
     var chips = t.map(function (w, i) {
@@ -843,9 +895,9 @@
     var fb = document.getElementById('fb');
     fb.innerHTML = '<div class="card center">' +
       '<div class="score ' + cls + '">' + r.score + '<span style="font-size:16px;color:var(--muted)">٪</span></div>' +
-      '<div class="muted" style="font-size:12.5px">' + (r.pass ? 'نطق واضح، تمام' : r.score >= 55 ? 'قريب، بس فيه كلمات ضاعت' : 'لسه محتاج تمرين على الجملة دي') + '</div>' +
+      '<div class="muted" style="font-size:12.5px">' + (r.pass ? (typed ? 'كتبتها صح، تمام' : 'نطق واضح، تمام') : r.score >= 55 ? (typed ? 'قريبة، بس فيه كلمات ناقصة أو في ترتيب غلط' : 'قريب، بس فيه كلمات ضاعت') : 'لسه محتاج تمرين على الجملة دي') + '</div>' +
       (r.missing.length ? '<div class="pill gold mt" style="font-size:12px">ضاعت منك: <span class="en" style="display:inline">' + esc(r.missing.join(', ')) + '</span></div>' : '') +
-      (said ? '<div class="muted mt" style="font-size:12px">سمعتك بتقول: <span class="en">' + esc(said) + '</span></div>' : '') +
+      (said ? '<div class="muted mt" style="font-size:12px">' + (typed ? 'كتبت: ' : 'سمعتك بتقول: ') + '<span class="en">' + esc(said) + '</span></div>' : '') +
       '<div class="mt" dir="ltr">' + chips + '</div>' +
       '<div class="row mt" style="justify-content:center"><button class="btn small ghost" id="againBtn">جرّب تاني</button>' +
       '<button class="btn small primary" id="nextBtn">كمّل</button></div></div>';
@@ -877,7 +929,8 @@
       q.opts.forEach(function (o, oi) {
         html += '<button class="opt" data-q="' + qi + '" data-i="' + oi + '" style="font-size:14px">' + esc(o) + '</button>';
       });
-      html += '</div>';
+      html += '<div class="row mt"><button class="btn small ghost" data-check="' + qi + '">تحقق</button>' +
+        '<div class="muted" id="qnote' + qi + '" style="font-size:12.5px;align-self:center"></div></div></div>';
     });
     html += '<div id="fb"></div>';
     return html;
@@ -885,12 +938,16 @@
 
   function bindBrief(step) {
     var br = (window.BRIEFS || [])[step.brief];
-    var answers = {};
-    function done() { return Object.keys(answers).length === br.qs.length; }
+    var picks = {}, tries = {}, locked = {}, right = 0;
+    function tally(ok) {
+      if (sess) {
+        if (!sess.tally) sess.tally = { answers: 0, ok: 0 };
+        sess.tally.answers++; if (ok) sess.tally.ok++;
+        if (ok) sess.right++; else sess.wrong++;
+      }
+    }
+    function allDone() { return br.qs.every(function (q, i) { return !!locked[i]; }); }
     function finish() {
-      var right = 0;
-      br.qs.forEach(function (q, i) { if (answers[i] === q.a) right++; });
-      if (sess) { sess.right += right; sess.wrong += (br.qs.length - right); }
       var fb = document.getElementById('fb');
       fb.innerHTML = '<div class="card"><div class="row"><div style="font-size:20px">' + (right === br.qs.length ? ICO.check : ICO.bulb) + '</div>' +
         '<div style="font-weight:600">' + right + ' من ' + br.qs.length + ' صح</div></div>' +
@@ -899,18 +956,51 @@
       var n = document.getElementById('nextBtn');
       n.onclick = function () { n.disabled = true; next(); };
     }
-    Array.prototype.forEach.call(document.querySelectorAll('#view .opt'), function (b) {
+    Array.prototype.forEach.call(document.querySelectorAll('#view .opt[data-q]'), function (b) {
       b.onclick = function () {
-        var qi = +b.getAttribute('data-q'), oi = +b.getAttribute('data-i');
-        if (answers[qi] !== undefined) return;
-        answers[qi] = oi;
-        var box = b.parentElement;
-        Array.prototype.forEach.call(box.querySelectorAll('.opt'), function (x) {
-          x.disabled = true;
-          if (+x.getAttribute('data-i') === br.qs[qi].a) x.classList.add('correct');
-          else if (x === b) x.classList.add('wrong');
+        var qi = +b.getAttribute('data-q');
+        if (locked[qi]) return;
+        picks[qi] = +b.getAttribute('data-i');
+        Array.prototype.forEach.call(document.querySelectorAll('#view .opt[data-q="' + qi + '"]'), function (x) {
+          x.style.borderColor = (x === b) ? 'rgba(96,165,250,.7)' : '';
         });
-        if (done()) setTimeout(finish, 250);
+      };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-check]'), function (cb) {
+      cb.onclick = function () {
+        var qi = +cb.getAttribute('data-check');
+        if (locked[qi]) return;
+        if (picks[qi] === undefined) { toast('اختار إجابة الأول'); return; }
+        var ok = picks[qi] === br.qs[qi].a;
+        var note = document.getElementById('qnote' + qi);
+        tally(ok);
+        if (ok) {
+          right++; locked[qi] = true;
+          Array.prototype.forEach.call(document.querySelectorAll('#view .opt[data-q="' + qi + '"]'), function (x) {
+            x.disabled = true;
+            if (+x.getAttribute('data-i') === br.qs[qi].a) x.classList.add('correct');
+          });
+          cb.disabled = true; if (note) note.textContent = 'صح';
+          if (allDone()) setTimeout(finish, 250);
+        } else if (!tries[qi]) {
+          tries[qi] = 1;
+          Array.prototype.forEach.call(document.querySelectorAll('#view .opt[data-q="' + qi + '"]'), function (x) {
+            if (+x.getAttribute('data-i') === picks[qi]) x.classList.add('wrong');
+            x.style.borderColor = '';
+          });
+          picks[qi] = undefined;
+          if (note) note.textContent = 'غلط، جرّب تاني مرة واحدة';
+        } else {
+          locked[qi] = true;
+          Array.prototype.forEach.call(document.querySelectorAll('#view .opt[data-q="' + qi + '"]'), function (x) {
+            x.disabled = true;
+            if (+x.getAttribute('data-i') === br.qs[qi].a) x.classList.add('correct');
+            if (+x.getAttribute('data-i') === picks[qi]) x.classList.add('wrong');
+          });
+          cb.disabled = true;
+          if (note) note.textContent = 'الإجابة الصح متعلمة بالأخضر';
+          if (allDone()) setTimeout(finish, 250);
+        }
       };
     });
   }
@@ -955,12 +1045,36 @@
           '<div class="row mt"><button class="btn small ghost" id="modelBtn">شوف رد نموذجي</button></div>' +
           '<div class="hidden" id="model" style="margin-top:8px"><div class="en" style="font-size:14px">' + esc(right.t) + '</div>' +
           '<div class="muted" style="font-size:12px">' + esc(right.why) + '</div></div>' +
-          '<div class="mt"><button class="btn primary" id="nextBtn">خلص الجلسة</button></div></div>';
+          '<div class="mt"><button class="btn primary" id="nextBtn">كمّل</button></div></div>';
         var mb = document.getElementById('modelBtn');
         if (mb) mb.onclick = function () { document.getElementById('model').classList.remove('hidden'); };
         var nb2 = document.getElementById('nextBtn');
-        nb2.onclick = function () { nb2.disabled = true; next(); };
-        if (sess) { if (ok) sess.right++; else sess.wrong++; }
+        nb2.onclick = function () {
+          var box = document.getElementById('replyBox');
+          var txt = ((box && box.value) || '').trim();
+          if (txt) {
+            S.replies = S.replies || [];
+            S.replies.unshift({ d: today(), q: sc.msg, t: txt });
+            S.replies = S.replies.slice(0, 50);
+            save();
+            var fbx = document.getElementById('fb');
+            if (fbx) {
+              fbx.innerHTML = '<div class="card"><div class="muted" style="font-size:12.5px">ردك اتسجل:</div>' +
+                '<div class="en" style="font-size:15px;margin-top:6px">' + esc(txt) + '</div>' +
+                '<div class="muted" style="font-size:12px;margin-top:8px">تلاقيه في صفحة التقدم، وتقدر تقارنه بالرد النموذجي.</div>' +
+                '<button class="btn primary mt" id="nextBtn2b">كمّل</button></div>';
+              var nb3 = document.getElementById('nextBtn2b');
+              if (nb3) nb3.onclick = function () { nb3.disabled = true; next(); };
+            }
+            return;
+          }
+          nb2.disabled = true; next();
+        };
+        if (sess) {
+          if (!sess.tally) sess.tally = { answers: 0, ok: 0 };
+          sess.tally.answers++; if (ok) sess.tally.ok++;
+          if (ok) sess.right++; else sess.wrong++;
+        }
       };
     });
   }
@@ -988,7 +1102,8 @@
     var prev = S.days[t] || { items: 0, answers: 0, ok: 0, secs: 0 };
     var newItems = sess ? sess.items.length : 6;
     var gradedN = 0, gradedOk = 0;
-    if (sess && sess.results) {
+    if (sess && sess.tally) { gradedN = sess.tally.answers; gradedOk = sess.tally.ok; }
+    else if (sess && sess.results) {
       Object.keys(sess.results).forEach(function (k) { gradedN++; if (sess.results[k]) gradedOk++; });
     }
     S.days[t] = {
@@ -1023,7 +1138,7 @@
     view.innerHTML = '<div class="fade center" style="padding-top:26px">' +
       '<div class="hico big">' + ICO.check + '</div>' +
       '<h1>خلصت جلسة النهاردة</h1>' +
-      '<div class="muted">' + newItems + ' جُمل · ' + (secs < 60 ? 'أقل من دقيقة' : Math.round(secs / 60) + ' دقيقة') + ' · ' + S.streak.n + ' يوم ورا يوم</div>' +
+      '<div class="muted">' + newItems + ' جُمل · ' + (secs < 60 ? 'أقل من دقيقة' : minsLabel(Math.round(secs / 60))) + ' · ' + S.streak.n + ' يوم ورا يوم</div>' +
       '<div class="stat mt2">' +
       '<div><div class="n">' + S.streak.n + '</div><div class="l">يوم ورا يوم</div></div>' +
       '<div><div class="n">' + due + '</div><div class="l">مستنية مراجعة</div></div>' +
@@ -1123,7 +1238,7 @@
       S.custom.push({ id: Date.now().toString(36), en: en, ar: ar, near: near.slice(0, 2), nearAr: nearAr.slice(0, 2) });
       save();
       registerCustom();
-      toast('اتضافت');
+      toast('اتضافت · هتظهرلك في جلسة النهاردة');
       go('library');
     };
   }
@@ -1202,9 +1317,12 @@
     for (var i = 6; i >= 0; i--) { var k = addDays(t, -i); week.push({ k: k, on: !!S.days[k] }); }
     var maxA = Math.max.apply(null, week.map(function (w) { return (S.days[w.k] && S.days[w.k].secs) || 0; }).concat([1]));
 
-    var streakLive = (S.streak.last && daysBetween(S.streak.last, t) <= 1) ? S.streak.n : 0;
+    var sv = streakView();
+    var streakLive = sv.n;
     var html = '<h1>التقدم</h1>';
-    if (!streakLive && S.streak.n) {
+    if (sv.freeze) {
+      html += '<div class="card" style="border-color:rgba(52,211,153,.45)"><div class="muted">غبت يوم، بس الفريز شغال: الستريك (' + S.streak.n + ' يوم) لسه محفوظ. أول ما تخلص جلسة النهاردة هيتخصم فريز، وفاضلك ' + (freezeLeft() - 1) + ' بعده.</div></div>';
+    } else if (!streakLive && S.streak.n) {
       html += '<div class="card" style="border-color:rgba(248,113,113,.4)"><div class="muted">الستريك (' + S.streak.n + ' يوم) وقف لأن مفيش جلسة امبارح. جلسة النهاردة بتبدأ واحد جديد.</div></div>';
     }
     html += '<div class="stat"><div><div class="n">' + streakLive + '</div><div class="l">يوم ورا يوم</div></div>' +
@@ -1225,6 +1343,7 @@
       '<div class="bar mt"><i style="width:' + speakAvg + '%"></i></div></div>';
 
     html += '<div class="card"><h2>حالة الجمل</h2>' +
+      '<div class="muted mb" style="font-size:12px">متقنة = جاوبتها صح 3 مرات. اتعلمتها = صح في يومين مختلفين.</div>' +
       '<div class="row" style="justify-content:space-between"><div class="muted">متقنة</div><div>' + masteredN + '</div></div>' +
       '<div class="row" style="justify-content:space-between;margin-top:6px"><div class="muted">بتتعلمها</div><div>' + learningN + '</div></div>' +
       '<div class="row" style="justify-content:space-between;margin-top:6px"><div class="muted">لسه مفتوحتش</div><div>' + (ITEMS.length - seenN) + '</div></div></div>';
@@ -1237,6 +1356,14 @@
         html += '<div class="itemrow"><div style="flex:1"><div class="en" style="font-size:14px">' + esc(it.en) + '</div>' +
           '<div class="muted" style="font-size:12px">' + esc(it.ar) + '</div></div>' +
           '<button class="btn small ghost" data-say="' + esc(it.key) + '">' + ICO.say + '</button></div>';
+      });
+      html += '</div>';
+    }
+    if ((S.replies || []).length) {
+      html += '<div class="card"><h2>ردودك على العملاء</h2>';
+      (S.replies || []).slice(0, 3).forEach(function (r) {
+        html += '<div class="itemrow" style="display:block"><div class="muted" style="font-size:11.5px">' + esc(r.d) + ' · ' + esc((r.q || '').slice(0, 60)) + '…</div>' +
+          '<div class="en" style="font-size:13.5px;margin-top:4px">' + esc(r.t) + '</div></div>';
       });
       html += '</div>';
     }
@@ -1291,6 +1418,7 @@
     var sw = document.getElementById('autoSw');
     sw.onclick = function () { S.settings.autoPlay = !S.settings.autoPlay; sw.classList.toggle('on', S.settings.autoPlay); save(); };
     var box = document.getElementById('backupBox');
+    if (box) box.value = JSON.stringify(S);
     document.getElementById('copyBtn').onclick = function () {
       box.value = JSON.stringify(S);
       box.select();
