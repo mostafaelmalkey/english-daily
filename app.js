@@ -231,18 +231,53 @@
     }
     return { len: dp[m][n], hits: hits };
   }
+  function editDist(a, b) {
+    a = a.toLowerCase(); b = b.toLowerCase();
+    var m = a.length, n = b.length, prev = [], cur = [], i, j;
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      cur[0] = i;
+      for (j = 1; j <= n; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur.slice();
+    }
+    return prev[n];
+  }
+  function isNeg(w) {
+    return ['not', 'never', 'no', "don't", "doesn't", "didn't", "can't", "won't", "isn't", "aren't", "wasn't", "cannot"].indexOf(String(w).toLowerCase().replace(/[^a-z']/g, '')) >= 0;
+  }
   function compare(target, said) {
     var t = words(target), s = words(said);
-    if (!t.length) return { score: 0, hits: [], pass: false, missing: [], extra: s.length };
+    if (!t.length) return { score: 0, hits: [], pass: false, missing: [], extra: s.length, typos: [] };
     var al = lcsAlign(t, s);
     var ratio = al.len / t.length;
     var extra = Math.max(0, s.length - al.len);
-    var score = Math.round(100 * ratio) - Math.min(24, extra * 4);
-    score = Math.max(0, Math.min(100, score));
     var missing = [];
     for (var i = 0; i < t.length; i++) if (!al.hits[i]) missing.push(t[i]);
-    var pass = missing.length === 0 && ratio >= 0.85 && extra <= 1 && score >= 70;
-    return { score: score, hits: al.hits, pass: pass, missing: missing, extra: extra };
+    // a one-letter slip should cost one word, not one word plus an extra
+    var typos = [], usedS = {};
+    for (var k = 0; k < s.length; k++) {
+      if (t.map(function (x) { return x.toLowerCase(); }).indexOf(String(s[k]).toLowerCase()) >= 0) continue;
+      for (var q = 0; q < t.length; q++) {
+        if (al.hits[q]) continue;
+        if (missing.indexOf(t[q]) < 0) continue;
+        var tol = t[q].length >= 7 ? 2 : 1;
+        if (editDist(t[q], s[k]) <= tol) {
+          typos.push({ said: s[k], right: t[q] });
+          missing.splice(missing.indexOf(t[q]), 1);
+          al.hits[q] = 1;
+          usedS[k] = 1;
+          break;
+        }
+      }
+    }
+    var extraN = Math.max(0, s.length - al.len - typos.length);
+    var score = Math.round(100 * (al.len) / t.length) - Math.min(24, extraN * 4) - typos.length * 4;
+    score = Math.max(0, Math.min(100, score));
+    var negT = t.some(isNeg), negS = s.some(isNeg);
+    var pass = missing.length === 0 && ratio >= 0.85 && extraN <= 1 && score >= 70 && negT === negS;
+    return { score: score, hits: al.hits, pass: pass, missing: missing, extra: extraN, typos: typos, negFlip: negT !== negS };
   }
 
   function startRec(onResult, onFail) {
@@ -816,7 +851,7 @@
       '<div class="big" style="font-size:19px">' + esc(it.ar) + '</div>' +
       '<div class="hidden" id="reveal"><div class="en big mt">' + esc(it.en) + '</div>' +
       (it.tip ? '<div class="pill green mt">' + esc(it.tip) + '</div>' : '') + '</div></div>' +
-      '<input id="prodInput" dir="ltr" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Type it in English" ' +
+      '<input id="prodInput" dir="ltr" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Type it in English" ' +
       'style="width:100%;padding:14px;border-radius:14px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:16px;font-family:inherit">' +
       '<div class="row mt"><button class="btn primary" id="checkProd" style="flex:1">تحقق</button>' +
       '<button class="btn small ghost" id="revealProd">أظهر</button></div>' +
@@ -828,6 +863,12 @@
     var it = BYKEY[step.item];
     var graded = false;
     function gradeOnce(ok) { if (graded) return; graded = true; grade(it.key, ok, 'produce'); }
+    produceRetry = function () {
+      graded = false;
+      var fb = document.getElementById('fb'); if (fb) fb.innerHTML = '';
+      var inp = document.getElementById('prodInput'); if (inp) { inp.disabled = false; inp.value = ''; inp.focus(); }
+      var cb = document.getElementById('checkProd'); if (cb) cb.disabled = false;
+    };
     var input = document.getElementById('prodInput');
     function reveal() {
       var r = document.getElementById('reveal'); if (r) r.classList.remove('hidden');
@@ -841,6 +882,7 @@
     function submit() {
       var v = (input.value || '').trim();
       if (!v) { toast('اكتب الجملة الأول، وبعدين دوس تحقق'); return; }
+      if (/[\u0600-\u06FF]/.test(v)) { toast('الكيبورد بيحول عربي. حوّله إنجليزي واكتب تاني'); return; }
       evaluate(v);
     }
     document.getElementById('checkProd').onclick = submit;
@@ -856,7 +898,12 @@
         n.onclick = function () { n.disabled = true; next(); };
       }
     }
-    document.getElementById('revealProd').onclick = function () { gradeOnce(false); revealWithNext(); };
+    document.getElementById('revealProd').onclick = function () {
+      gradeOnce(false);
+      revealWithNext();
+      input.disabled = true;
+      var cb = document.getElementById('checkProd'); if (cb) cb.disabled = true;
+    };
     var mic = document.getElementById('micProd');
     if (mic) mic.onclick = function () {
       if (recBusy) return;
@@ -989,6 +1036,7 @@
     };
   }
 
+  var produceRetry = null;
   function showScore(r, said, it, mode) {
     var typed = mode === 'typed';
     var cls = r.pass ? 'good' : r.score >= 55 ? 'mid' : 'bad';
@@ -1001,8 +1049,10 @@
     fb.innerHTML = '<div class="card center">' +
       '<div class="score ' + cls + '">' + r.score + '<span style="font-size:16px;color:var(--muted)">٪</span></div>' +
       '<div class="muted" style="font-size:12.5px">' + (r.pass ? (typed ? 'كتبتها صح، تمام' : 'نطق واضح، تمام') : r.score >= 55 ? (typed ? 'قريبة، بس فيه كلمات ناقصة أو في ترتيب غلط' : 'قريب، بس فيه كلمات ضاعت') : 'لسه محتاج تمرين على الجملة دي') + '</div>' +
-      (r.missing.length ? '<div class="pill gold mt" style="font-size:12px">ضاعت منك: <span class="en" style="display:inline">' + esc(r.missing.join(', ')) + '</span></div>' : '') +
-      (said ? '<div class="muted mt" style="font-size:12px">' + (typed ? 'كتبت: ' : 'سمعتك بتقول: ') + '<span class="en">' + esc(said) + '</span></div>' : '') +
+      (r.missing.length ? '<div class="pill gold mt" style="font-size:12px">ضاعت منك: <span class="en" dir="ltr" style="display:inline">' + esc(r.missing.join(', ')) + '</span></div>' : '') +
+      ((r.typos && r.typos.length) ? '<div class="pill gold mt" style="font-size:12px">غلطة حرف: <span class="en" dir="ltr" style="display:inline">' + r.typos.map(function (t2) { return esc(t2.said) + ' ← ' + esc(t2.right); }).join(' · ') + '</span></div>' : '') +
+      (r.negFlip ? '<div class="pill gold mt" style="font-size:12px">الجملة اتقلبت معناها: انت كتبت نفي أو شلت نفي.</div>' : '') +
+      (said ? '<div class="muted mt" style="font-size:12px" dir="ltr">' + (typed ? 'You wrote: ' : 'You said: ') + '<span class="en">' + esc(said) + '</span></div>' : '') +
       '<div class="mt" dir="ltr">' + chips + '</div>' +
       '<div class="row mt" style="justify-content:center"><button class="btn small ghost" id="againBtn">جرّب تاني</button>' +
       '<button class="btn small primary" id="nextBtn">كمّل</button></div></div>';
@@ -1010,10 +1060,9 @@
     document.getElementById('nextBtn').onclick = next;
     document.getElementById('againBtn').onclick = function () {
       fb.innerHTML = '';
+      if (produceRetry) { produceRetry(); produceRetry = null; return; }
       var m = document.getElementById('micBtn');
-      if (m) { m.click(); return; }
-      var inp = document.getElementById('prodInput');
-      if (inp) { inp.disabled = false; inp.focus(); }
+      if (m) m.click();
     };
   }
 
