@@ -164,16 +164,20 @@
     }
     return voices[0] || null;
   }
-  function speak(text, cb) {
-    if (!ttsOk) { if (cb) cb(); return; }
+  function speak(text, cb, opts) {
+    opts = opts || {};
+    if (!ttsOk) { if (opts.onError) opts.onError('no-tts'); if (cb) cb(); return; }
     try { speechSynthesis.cancel(); } catch (e) {}
     var u = new SpeechSynthesisUtterance(text);
     u.lang = 'en-US';
-    u.rate = S.settings.rate || 0.9;
+    u.rate = opts.rate || S.settings.rate || 0.9;
     var v = pickVoice(); if (v) u.voice = v;
-    if (cb) { u.onend = cb; u.onerror = cb; }
-    try { speechSynthesis.speak(u); } catch (e) { if (cb) cb(); }
+    u.onstart = function () { if (opts.onStart) opts.onStart(); };
+    u.onend = function () { if (cb) cb(); };
+    u.onerror = function (e) { if (opts.onError) opts.onError((e && e.error) || 'error'); if (cb) cb(); };
+    try { speechSynthesis.speak(u); } catch (e) { if (opts.onError) opts.onError('throw'); if (cb) cb(); }
   }
+  function stopSpeak() { try { speechSynthesis.cancel(); } catch (e) {} }
 
   /* ================= المايك ================= */
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -285,7 +289,7 @@
         stepsM.push({ type: (opts.quiet ? 'produce' : (i % 2 === 1 ? 'speak' : 'produce')), item: it.key });
       });
       if (SCEN.length) stepsM.push({ type: 'scenario', scen: Math.floor(Math.random() * SCEN.length) });
-      return { steps: stepsM, i: 0, right: 0, wrong: 0, start: Date.now(), requeued: {},
+      return { steps: stepsM, i: 0, right: 0, wrong: 0, start: Date.now(), requeued: {}, quiet: !!opts.quiet,
         tally: { answers: 0, ok: 0, first: { answers: 0, ok: 0 }, by: {} }, planned: stepsM.length,
         items: mine.slice(0, size).map(function (p) { return p.key; }) };
     }
@@ -306,7 +310,7 @@
     var BR = window.BRIEFS || [];
     if (BR.length && !opts.dueOnly) steps.push({ type: 'brief', brief: Math.floor(Math.random() * BR.length) });
     if (SCEN.length) steps.push({ type: 'scenario', scen: Math.floor(Math.random() * SCEN.length) });
-    return { steps: steps, i: 0, right: 0, wrong: 0, start: Date.now(), requeued: {},
+    return { steps: steps, i: 0, right: 0, wrong: 0, start: Date.now(), requeued: {}, quiet: !!opts.quiet,
       tally: { answers: 0, ok: 0, first: { answers: 0, ok: 0 }, by: {} }, planned: steps.length,
       items: picked.map(function (p) { return p.key; }) };
   }
@@ -332,11 +336,11 @@
       var bt = sess.tally.by[type || 'other'] || (sess.tally.by[type || 'other'] = { answers: 0, ok: 0 });
       bt.answers++; if (ok) bt.ok++;
       if (!(key in sess.base)) sess.base[key] = { ivl: s.ivl || 0 };
-      if (!(key in sess.results)) { S.totals.answers++; if (ok) S.totals.correct++; }
-      sess.results[key] = ok;
+      if (!(key in sess.results)) { S.totals.answers++; if (ok) S.totals.correct++; sess.results[key] = ok; }
       if (ok) sess.right++; else sess.wrong++;
       if (!ok && sess.steps && !sess.requeued[key]) {
         sess.requeued[key] = 1;
+        if (type === 'listen') sess.steps.push({ type: 'listen', item: key });
         sess.steps.push({ type: 'produce', item: key });
       }
       save();
@@ -430,7 +434,8 @@
       html += '<div class="card"><h2>إزاي التطبيق بيمشي</h2>' +
         '<div class="muted">جلسة قصيرة كل يوم: ٦ جمل.</div>' +
         '<div class="muted">كل جملة بتتسمع، بتتكتب بالإنجليزي، وبتتقال بصوتك.</div>' +
-        '<div class="muted">وآخر حاجة موقف عميل تختار ترد عليه إزاي.</div>' +
+        '<div class="muted">وفي النص بريف من عميل بالإنجليزي: تقراه وتحدد المطلوب (مين، إيه، وإمتى).</div>' +
+        '<div class="muted">وآخر حاجة موقف عميل تختار ترد عليه إزاي، وتكتب ردك بكلماتك.</div>' +
         '<button class="btn primary mt" id="introBtn">فهمت، يلا</button></div>';
     }
     html += '<h1>' + hi + ' يا مصطفى</h1>';
@@ -446,7 +451,7 @@
     if (!doneToday) {
       html += '<div class="card" style="background:linear-gradient(160deg,#16213c,#121a2e)">' +
         '<div class="row" style="justify-content:space-between">' +
-        '<div><div class="big">جلسة النهاردة</div><div class="muted">6 جمل · 5 دقايق · سماع ونطق</div></div>' +
+        '<div><div class="big">جلسة النهاردة</div><div class="muted">6 جمل · بريف عميل · موقف رد · 5 دقايق</div></div>' +
         '<div class="hico">' + ICO.phones + '</div></div>' +
         '<div class="mt2"><button class="btn primary" id="startBtn">يلا نبدأ</button></div>' +
         '<div class="mt"><button class="btn small ghost" id="quietBtn" style="width:100%">جلسة من غير كلام (مش هتكلم دلوقتي)</button></div>' +
@@ -471,7 +476,7 @@
     }
     html += '<div class="stat">' +
       '<div><div class="n">' + streakView().n + '</div><div class="l">يوم ورا يوم</div></div>' +
-      '<div><div class="n">' + known + '</div><div class="l">جملة اتقنتها</div></div>' +
+      '<div><div class="n">' + ITEMS.filter(function (i) { var x = S.items[i.key]; return x && x.seen > 0; }).length + '</div><div class="l">جملة شفتها</div></div>' +
       '<div><div class="n">' + due + '</div><div class="l">مستنية النهاردة</div></div>' +
       '</div>';
 
@@ -512,6 +517,11 @@
 
   /* ---------- الجلسة ---------- */
   function startSession(size, quiet, extra) {
+    var unfinished = S.inflight && S.inflight.i > 0 && S.inflight.steps && S.inflight.i < S.inflight.steps.length;
+    if (unfinished && !(extra && extra.force)) {
+      if (!confirm('عندك جلسة ناقصة. تبدأ جلسة جديدة وتضيع اللي وقفت عنده؟')) return;
+    }
+    S.seenIntro = true;
     sess = buildSession(Object.assign({ size: size, quiet: !!quiet }, extra || {}));
     saveInflight();
     go('session');
@@ -549,8 +559,8 @@
     var pct = Math.round(100 * sess.i / sess.steps.length);
     var head = '<div class="row" style="justify-content:space-between;margin-bottom:8px">' +
       '<button class="btn small ghost" id="quitBtn" aria-label="اقفل الجلسة" style="padding:6px 10px;min-width:44px;min-height:44px">✕</button>' +
-      '<div class="muted" style="font-size:12.5px">' + (sess.i + 1) + ' من ' + (sess.planned || sess.steps.length) +
-      (sess.steps.length > (sess.planned || sess.steps.length) ? ' · +' + (sess.steps.length - sess.planned) + ' مراجعة' : '') + '</div></div>' +
+      '<div class="muted" style="font-size:12.5px">' + (sess.i + 1) + ' من ' + sess.steps.length +
+      (sess.steps.length > (sess.planned || 0) ? ' · +' + (sess.steps.length - sess.planned) + ' مراجعة' : '') + '</div></div>' +
       '<div class="bar mb"><i style="width:' + pct + '%"></i></div>';
 
     if (step.type === 'scenario') { view.innerHTML = '<div class="fade">' + head + scenarioCard(step) + '</div>'; bindScenario(step); }
@@ -583,10 +593,12 @@
     var it = BYKEY[step.item];
     var near = (it.near && it.near.length === 2) ? it.near : otherText(it, 'en', 2);
     var opts = shuffle([{ t: it.en, ok: 1 }].concat(near.map(function (n) { return { t: n, ok: 0 }; })));
+    var authored = !!(it.near && it.near.length === 2);
     return '<div class="card center">' +
       '<div class="muted mb">اسمع الجملة واختار اللي سمعته بالظبط</div>' +
-      '<button class="btn primary" id="playBtn" style="width:auto;margin:0 auto 6px;padding:14px 22px">' + ICO.say + ' اسمع تاني</button>' +
-      '<div class="muted" style="font-size:12px">الاختيارات قريبة من بعضها، ركّز على الكلمة اللي بتفرق</div></div>' +
+      '<button class="btn primary" id="playBtn" style="width:auto;margin:0 auto 6px;padding:14px 22px">' + ICO.say + ' اسمع</button>' +
+      '<div class="row" style="justify-content:center;gap:8px"><button class="btn small ghost" id="slowBtn">0.6x أبطأ</button></div>' +
+      (authored ? '<div class="muted" style="font-size:12px">الاختيارات قريبة من بعضها، ركّز على الكلمة اللي بتفرق</div>' : '') + '</div>' +
       '<div id="opts">' + opts.map(function (o) {
         return '<button class="opt en" data-ok="' + o.ok + '">' + esc(o.t) + '</button>';
       }).join('') + '</div>' +
@@ -596,38 +608,78 @@
   function bindListen(step) {
     var it = BYKEY[step.item];
     var playBtn = document.getElementById('playBtn');
-    if (!voices.length) {
+    var noVoices = !voices.length;
+    if (noVoices) {
       playBtn.style.display = 'none';
-      var card = document.querySelector('#view .card');
-      if (card) card.innerHTML += '<div class="pill gold mt" style="font-size:12px">الصوت مش شغال على الجهاز ده، فالسؤال بقى قراءة: اختار الجملة الصح.</div>';
+      var sb = document.getElementById('slowBtn'); if (sb) sb.style.display = 'none';
+      var card0 = document.querySelector('#view .card');
+      if (card0) card0.innerHTML += '<div class="pill gold mt" style="font-size:12px">الصوت مش شغال على الجهاز ده، فالسؤال بقى قراءة: اختار الجملة الصح.</div>';
     }
-    var started = false;
-    function fallbackNote() {
+    var started = false, played = false;
+    function warn(msg) {
       var card = document.querySelector('#view .card');
-      if (!card || card.querySelector('.audio-warn')) return;
-      var d = document.createElement('div');
-      d.className = 'pill gold mt audio-warn';
-      d.style.fontSize = '12px';
-      d.textContent = 'مش سامع حاجة؟ الصوت مقفول (سايلنت) أو الصوت مش شغال. الجملة الصح مكتوبة في الاختيارات.';
-      card.appendChild(d);
+      if (!card) return;
+      var d = card.querySelector('.audio-warn');
+      if (!d) { d = document.createElement('div'); d.className = 'pill gold mt audio-warn'; d.style.fontSize = '12px'; card.appendChild(d); }
+      d.textContent = msg;
     }
-    function play() {
+    function clearWarn() {
+      var d = document.querySelector('.audio-warn');
+      if (d && d.parentNode) d.parentNode.removeChild(d);
+    }
+    function play(rate) {
+      if (noVoices) return;
       started = false;
-      var t = setTimeout(function () { if (!started) fallbackNote(); }, 1500);
-      speak(it.en, function () { started = true; clearTimeout(t); });
+      clearWarn();
+      var t = setTimeout(function () { if (!started) warn('مش سامع حاجة؟ الصوت مقفول (سايلنت) أو الصوت مش شغال. الجملة الصح مكتوبة في الاختيارات.'); }, 2600);
+      speak(it.en, function () { played = true; if (playBtn) playBtn.innerHTML = ICO.say + ' اسمع تاني'; }, {
+        rate: rate,
+        onStart: function () { started = true; clearTimeout(t); clearWarn(); if (playBtn) playBtn.innerHTML = ICO.say + ' اسمع تاني'; },
+        onError: function (err) {
+          clearTimeout(t);
+          warn('الصوت مش شغال على الجهاز ده (' + (err === 'not-allowed' ? 'المتصفح مانع الصوت' : err === 'no-tts' ? 'مفيش أصوات' : 'خطأ في التشغيل') + '). الجملة الصح مكتوبة في الاختيارات.');
+        }
+      });
     }
-    playBtn.onclick = play;
-    if (S.settings.autoPlay && voices.length) setTimeout(play, 320);
+    playBtn.onclick = function () { play(); };
+    var slow = document.getElementById('slowBtn');
+    if (slow) slow.onclick = function () { play(0.6); };
+    if (S.settings.autoPlay && !noVoices) setTimeout(function () { play(); }, 320);
     Array.prototype.forEach.call(document.querySelectorAll('#opts .opt'), function (b) {
       b.onclick = function () {
         var ok = b.getAttribute('data-ok') === '1';
+        var picked = b.innerText.trim();
+        stopSpeak();
         Array.prototype.forEach.call(document.querySelectorAll('#opts .opt'), function (x) {
           x.disabled = true;
           if (x.getAttribute('data-ok') === '1') x.classList.add('correct');
           else if (x === b) x.classList.add('wrong');
         });
-        grade(it.key, ok, 'listen');
-        feedback(ok, it, ok ? '' : 'اللي سمعته كان:');
+        grade(it.key, ok, noVoices ? 'reading' : 'listen');
+        var fb = document.getElementById('fb');
+        var t = words(it.en);
+        var chips = t.map(function (w, i) {
+          var inPick = picked.toLowerCase().indexOf(w.toLowerCase()) >= 0;
+          var same = inPick;
+          return '<span style="display:inline-block;margin:3px;padding:3px 8px;border-radius:8px;font-size:13px;direction:ltr;' +
+            (same ? 'background:rgba(52,211,153,.18);color:#a7f3d0' : 'background:rgba(248,113,113,.16);color:#fecaca') + '">' + esc(w) + '</span>';
+        }).join('');
+        fb.innerHTML = '<div class="card"><div class="row" style="gap:8px"><div style="font-size:20px">' + (ok ? ICO.check : ICO.cross) + '</div>' +
+          '<div style="font-weight:600">' + (ok ? 'صح' : 'لأ، مش كده') + '</div></div>' +
+          (ok ? '' : '<div class="muted mt" style="font-size:12.5px">اللي انت اخترته:</div>' +
+            '<div class="en" style="font-size:15px">' + esc(picked) + '</div>' +
+            '<div class="muted mt" style="font-size:12.5px">والجملة الصح:</div>') +
+          '<div class="en" style="font-size:16px;margin-top:' + (ok ? '6px' : '2px') + '">' + esc(it.en) + '</div>' +
+          '<div class="mt" dir="ltr">' + chips + '</div>' +
+          (it.tip ? '<div class="pill green mt" style="font-size:12px">' + esc(it.tip) + '</div>' : '') +
+          (ok ? '' : '<div class="row mt"><button class="btn small ghost" id="replayPick">اسمع اختيارك</button>' +
+            '<button class="btn small ghost" id="replayRight">اسمع الصح</button></div>') +
+          '<button class="btn primary mt" id="nextBtn">كمّل</button></div>';
+        document.getElementById('nextBtn').onclick = next;
+        var rp = document.getElementById('replayPick');
+        if (rp) rp.onclick = function () { speak(picked, function () { speak(it.en); }); };
+        var rr = document.getElementById('replayRight');
+        if (rr) rr.onclick = function () { speak(it.en); };
       };
     });
   }
@@ -755,7 +807,7 @@
       'style="width:100%;padding:14px;border-radius:14px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:16px;font-family:inherit">' +
       '<div class="row mt"><button class="btn primary" id="checkProd" style="flex:1">تحقق</button>' +
       '<button class="btn small ghost" id="revealProd">أظهر</button></div>' +
-      (SR ? '<div class="center mt"><button class="btn small ghost" id="micProd">' + micSvg() + ' قولها بالمايك</button></div>' : '') +
+      (SR && !(sess && sess.quiet) ? '<div class="center mt"><button class="btn small ghost" id="micProd" aria-label="قولها بالمايك">' + micSvg() + ' قولها بالمايك</button></div>' : '') +
       '<div id="fb"></div>';
   }
 
@@ -828,7 +880,7 @@
       (it.tip ? '<div class="pill green mt">' + esc(it.tip) + '</div>' : '') + '</div>' +
       '</div>' +
       '<div class="center">' +
-      (SR ? '<button class="mic" id="micBtn">' + micSvg() + '</button>' +
+      (SR ? '<button class="mic" id="micBtn" aria-label="سجّل صوتك">' + micSvg() + '</button>' +
         '<div class="muted mt" id="micState">دوس واتكلم</div>' :
         '<div class="muted">المتصفح ده مش بيدعم المايك. قولها بصوت عالي الأول، وبعدين شوف الجملة.</div>') +
       '<div class="row mt" style="justify-content:center">' +
@@ -858,7 +910,6 @@
     }
     document.getElementById('revealBtn').onclick = function () {
       reveal();
-      if (SR) gradeOnce(false);
     };
     var say = document.getElementById('sayBtn');
     if (say) say.onclick = function () { speak(it.en); };
@@ -1370,7 +1421,12 @@
     var t = today();
     var days = Object.keys(S.days);
     var answers = S.totals.answers || 0;
-    var acc = answers ? Math.round(100 * (S.totals.correct || 0) / answers) : 0;
+    var fN = 0, fOk = 0;
+    Object.keys(S.days).forEach(function (k) {
+      var d = S.days[k];
+      if (d && d.firstN) { fN += d.firstN; fOk += (d.firstOk || 0); }
+    });
+    var acc = fN ? Math.round(100 * fOk / fN) : (answers ? Math.round(100 * (S.totals.correct || 0) / answers) : 0);
     var speakAvg = S.totals.speakN ? Math.round(S.totals.speakSum / S.totals.speakN) : 0;
     var seenN = ITEMS.filter(function (i) { var x = S.items[i.key]; return !!(x && x.seen); }).length;
     var masteredN = ITEMS.filter(function (i) { return mastered(i.key); }).length;
@@ -1390,7 +1446,7 @@
     }
     html += '<div class="stat"><div><div class="n">' + streakLive + '</div><div class="l">يوم ورا يوم</div></div>' +
       '<div><div class="n">' + days.length + '</div><div class="l">يوم اتدربت</div></div>' +
-      '<div><div class="n">' + acc + '٪</div><div class="l">نسبة الصح</div></div></div>';
+      '<div><div class="n">' + acc + '٪</div><div class="l">من أول محاولة</div></div></div>';
 
     html += '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div style="font-weight:700">فريز الستريك: ' + freezeLeft() + ' من 2</div><div class="muted" style="font-size:12.5px;margin-top:3px">لو غبت يوم واحد، الفريز بيحافظ على الستريك بدل ما يرجع صفر. بيتجدد أول كل شهر.</div></div></div>';
     html += '<div class="card"><h2>الأسبوع ده</h2><div class="week">' +
