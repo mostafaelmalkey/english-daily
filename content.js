@@ -1450,7 +1450,8 @@ window.BRIEFS = [
      "فيديو ٥ دقايق",
      "صورة غلاف"
     ],
-    "a": 0
+    "a": 0,
+    "why": "النص بيقول: \"a 45-second Reel\""
    },
    {
     "q": "الفورمات إيه؟",
@@ -1459,7 +1460,8 @@ window.BRIEFS = [
      "عمودي 9:16",
      "مربع 1:1"
     ],
-    "a": 1
+    "a": 1,
+    "why": "النص بيقول: \"Vertical\""
    },
    {
     "q": "الديدلاين إمتى؟",
@@ -1468,7 +1470,8 @@ window.BRIEFS = [
      "الجمعة الصبح",
      "مفيش ديدلاين"
     ],
-    "a": 0
+    "a": 0,
+    "why": "النص بيقول: \"Deadline is Sunday night\""
    }
   ]
  },
@@ -1482,7 +1485,8 @@ window.BRIEFS = [
      "ريل ٣٠ ثانية",
      "بودكاست"
     ],
-    "a": 0
+    "a": 0,
+    "why": "النص بيقول: \"a 3-minute highlight film\""
    },
    {
     "q": "الفورمات إيه؟",
@@ -1491,7 +1495,8 @@ window.BRIEFS = [
      "أفقي",
      "مربع"
     ],
-    "a": 1
+    "a": 1,
+    "why": "النص بيقول: \"horizontal\""
    },
    {
     "q": "كام لفة تعديل؟",
@@ -1500,7 +1505,8 @@ window.BRIEFS = [
      "لفة واحدة",
      "مفيش"
     ],
-    "a": 0
+    "a": 0,
+    "why": "النص بيقول: \"then two rounds of edits\""
    }
   ]
  },
@@ -1514,7 +1520,8 @@ window.BRIEFS = [
      "الألوان باهتة",
      "الفيديو قصير"
     ],
-    "a": 0
+    "a": 0,
+    "why": "النص بيقول: \"wrong frame rate ... the audio is out of sync\""
    },
    {
     "q": "عايز إيه بالظبط؟",
@@ -1523,7 +1530,8 @@ window.BRIEFS = [
      "ProRes 422 بـ25 فريم",
      "نسخة عمودية"
     ],
-    "a": 1
+    "a": 1,
+    "why": "النص بيقول: \"a ProRes 422 in 25 fps\""
    },
    {
     "q": "لازم يخلص إمتى؟",
@@ -1532,7 +1540,8 @@ window.BRIEFS = [
      "الجمعة بالليل",
      "مفيش ديدلاين"
     ],
-    "a": 0
+    "a": 0,
+    "why": "النص بيقول: \"before Thursday noon\""
    }
   ]
  },
@@ -1546,7 +1555,8 @@ window.BRIEFS = [
      "تغيير الموسيقى كلها",
      "تطويل الإنترو"
     ],
-    "a": 0
+    "a": 0,
+    "why": "النص بيقول: \"cut the intro down to 3 seconds, and add the client's logo at the end\""
    },
    {
     "q": "هو عايز يشيل إيه؟",
@@ -1555,7 +1565,8 @@ window.BRIEFS = [
      "كلمة um في مكانين",
      "اللوجو"
     ],
-    "a": 1
+    "a": 1,
+    "why": "النص بيقول: \"remove the two times he says um\""
    },
    {
     "q": "الصوت هيبقى إزاي؟",
@@ -1564,7 +1575,8 @@ window.BRIEFS = [
      "الموسيقى واطية تحت الكلام",
      "مفيش موسيقى"
     ],
-    "a": 1
+    "a": 1,
+    "why": "النص بيقول: \"Keep the music low under the voice\""
    }
   ]
  },
@@ -1578,7 +1590,8 @@ window.BRIEFS = [
      "فيديو تعليمي طويل",
      "صورة غلاف"
     ],
-    "a": 0
+    "a": 0,
+    "why": "النص بيقول: \"a 60-second product ad\""
    },
    {
     "q": "بيسأل على إيه؟",
@@ -1587,7 +1600,8 @@ window.BRIEFS = [
      "4K وكام لفة تعديل",
      "اسم الأغنية"
     ],
-    "a": 1
+    "a": 1,
+    "why": "النص بيقول: \"Can you handle 4K and how many revisions are included in your price?\""
    },
    {
     "q": "هيبعت اللقطات إمتى؟",
@@ -1596,7 +1610,8 @@ window.BRIEFS = [
      "الخميس",
      "بعد التسليم"
     ],
-    "a": 0
+    "a": 0,
+    "why": "النص بيقول: \"we will send the product shots on Monday\""
    }
   ]
  },
@@ -1610,7 +1625,8 @@ window.BRIEFS = [
      "الألوان غلط",
      "الفيديو طويل"
     ],
-    "a": 0
+    "a": 0,
+    "why": "النص بيقول: \"burned into the video ... the voice is much quieter than the music\""
    },
    {
     "q": "هو كان طالب إيه؟",
@@ -1619,7 +1635,8 @@ window.BRIEFS = [
      "ملف SRT منفصل كمان",
      "موسيقى أعلى"
     ],
-    "a": 1
+    "a": 1,
+    "why": "النص بيقول: \"we asked for a separate SRT file as well\""
    },
    {
     "q": "عايز التسليم إمتى؟",
@@ -1628,7 +1645,8 @@ window.BRIEFS = [
      "الأسبوع الجاي",
      "مفيش ديدلاين"
     ],
-    "a": 0
+    "a": 0,
+    "why": "النص بيقول: \"Can you fix both and resend today?\""
    }
   ]
  },
@@ -1642,7 +1660,8 @@ window.BRIEFS = [
      "موسيقى من غير ترخيص",
      "صوت طبيعي"
     ],
-    "a": 0
+    "a": 0,
+    "why": "النص بيقول: \"we really want this track for the intro\""
    },
    {
     "q": "لو الترخيص غالي، عايز إيه؟",
@@ -1651,7 +1670,8 @@ window.BRIEFS = [
      "اقتراح أغنية شبهها والسعر",
      "موسيقى مجانية بس"
     ],
-    "a": 1
+    "a": 1,
+    "why": "النص بيقول: \"suggest something similar and tell us the price difference\""
    },
    {
     "q": "قبل إيه؟",
@@ -1660,7 +1680,8 @@ window.BRIEFS = [
      "بعد النشر",
      "بعد الدفع"
     ],
-    "a": 0
+    "a": 0,
+    "why": "النص بيقول: \"before we decide\""
    }
   ]
  },
@@ -1674,7 +1695,8 @@ window.BRIEFS = [
      "مرفق في الإيميل",
      "فلاشة"
     ],
-    "a": 0
+    "a": 0,
+    "why": "النص بيقول: \"send the final files as a Google Drive link, not as an attachment\""
    },
    {
     "q": "اللقطات الخام تتخزن قد إيه؟",
@@ -1683,7 +1705,8 @@ window.BRIEFS = [
      "أسبوع",
      "يوم واحد"
     ],
-    "a": 0
+    "a": 0,
+    "why": "النص بيقول: \"keep the raw footage for 30 days\""
    },
    {
     "q": "اسم الفولدر إيه؟",
@@ -1692,8 +1715,9 @@ window.BRIEFS = [
      "اسمه هو",
      "تاريخ النهاردة"
     ],
-    "a": 0
+    "a": 0,
+    "why": "النص بيقول: \"name the folder with the project name\""
    }
   ]
  }
-];
+];;

@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v27 · 2026-12-24';
+  var APP_V = 'v28 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -1229,7 +1229,8 @@
         html += '<button class="opt" data-q="' + qi + '" data-i="' + oi + '" style="font-size:14px">' + esc(o) + '</button>';
       });
       html += '<div class="row mt"><button class="btn small ghost" data-check="' + qi + '">تحقق</button>' +
-        '<div class="muted" id="qnote' + qi + '" style="font-size:12.5px;align-self:center"></div></div></div>';
+        '<div class="muted" id="qnote' + qi + '" style="font-size:12.5px;align-self:center"></div></div>' +
+        '<div class="muted" id="qwhy' + qi + '" style="font-size:12px;margin-top:6px"></div></div>';
     });
     html += '<div id="fb"></div>';
     return html;
@@ -1294,6 +1295,8 @@
             if (+x.getAttribute('data-i') === br.qs[qi].a) x.classList.add('correct');
           });
           cb.disabled = true; if (note) note.textContent = 'صح';
+          var why1 = document.getElementById('qwhy' + qi);
+          if (why1 && br.qs[qi].why) why1.textContent = br.qs[qi].why;
           stt.right = right; persist();
           if (allDone()) setTimeout(finish, 250);
         } else if (!locked[qi] && (tries[qi] || 0) < 2) {
@@ -1313,6 +1316,8 @@
           });
           cb.disabled = true;
           if (note) note.textContent = 'الإجابة الصح متعلمة بالأخضر';
+          var why2 = document.getElementById('qwhy' + qi);
+          if (why2 && br.qs[qi].why) why2.textContent = br.qs[qi].why;
           persist();
           if (allDone()) setTimeout(finish, 250);
         }
@@ -1330,6 +1335,8 @@
         else if (+x.getAttribute('data-i') === wrongPick[qi]) x.classList.add('wrong');
       });
       if (note) note.textContent = (wrongPick[qi] !== undefined && wrongPick[qi] !== q.a) ? 'الإجابة الصح متعلمة بالأخضر' : 'صح';
+      var why3 = document.getElementById('qwhy' + qi);
+      if (why3 && q.why) why3.textContent = q.why;
     });
     if (allDone()) setTimeout(finish, 200);
   }
