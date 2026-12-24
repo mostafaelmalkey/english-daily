@@ -1020,11 +1020,13 @@
 
   function briefCard(step) {
     var br = (window.BRIEFS || [])[step.brief];
+    if (!step.border) step.border = br.qs.map(function (q) { return shuffle(q.opts.map(function (_, i) { return i; })); });
     var html = '<div class="card"><div class="muted mb">بريف من عميل: اقراه وحدد المطلوب</div>' +
       '<div class="en" style="font-size:15px;line-height:1.7">' + esc(br.text) + '</div></div>';
     br.qs.forEach(function (q, qi) {
       html += '<div class="card tight" data-q="' + qi + '"><div style="font-weight:600;margin-bottom:8px">' + esc(q.q) + '</div>';
-      q.opts.forEach(function (o, oi) {
+      (step.border[qi] || q.opts.map(function (_, i) { return i; })).forEach(function (oi) {
+        var o = q.opts[oi];
         html += '<button class="opt" data-q="' + qi + '" data-i="' + oi + '" style="font-size:14px">' + esc(o) + '</button>';
       });
       html += '<div class="row mt"><button class="btn small ghost" data-check="' + qi + '">تحقق</button>' +
@@ -1036,7 +1038,11 @@
 
   function bindBrief(step) {
     var br = (window.BRIEFS || [])[step.brief];
-    var picks = {}, tries = {}, locked = {}, right = 0;
+    if (!step.bstate) step.bstate = { picks: {}, tries: {}, locked: {}, right: 0, wrongPick: {} };
+    var stt = step.bstate;
+    var picks = stt.picks, tries = stt.tries, locked = stt.locked, right = stt.right || 0;
+    var wrongPick = stt.wrongPick || (stt.wrongPick = {});
+    function persist() { if (typeof saveInflight === 'function') saveInflight(); }
     function tally(ok, qi) {
       if (sess) {
         if (!sess.tally) sess.tally = { answers: 0, ok: 0, first: { answers: 0, ok: 0 }, by: {} };
@@ -1069,6 +1075,7 @@
         Array.prototype.forEach.call(document.querySelectorAll('#view .opt[data-q="' + qi + '"]'), function (x) {
           x.style.borderColor = (x === b) ? 'rgba(96,165,250,.7)' : '';
         });
+        persist();
       };
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-check]'), function (cb) {
@@ -1079,6 +1086,8 @@
         var ok = picks[qi] === br.qs[qi].a;
         var note = document.getElementById('qnote' + qi);
         tally(ok, qi);
+        if (!ok) wrongPick[qi] = picks[qi];
+        persist();
         if (ok) {
           right++; locked[qi] = true;
           Array.prototype.forEach.call(document.querySelectorAll('#view .opt[data-q="' + qi + '"]'), function (x) {
@@ -1086,6 +1095,7 @@
             if (+x.getAttribute('data-i') === br.qs[qi].a) x.classList.add('correct');
           });
           cb.disabled = true; if (note) note.textContent = 'صح';
+          stt.right = right; persist();
           if (allDone()) setTimeout(finish, 250);
         } else if (!locked[qi] && (tries[qi] || 0) < 2) {
           Array.prototype.forEach.call(document.querySelectorAll('#view .opt[data-q="' + qi + '"]'), function (x) {
@@ -1094,6 +1104,7 @@
           });
           picks[qi] = undefined;
           if (note) note.textContent = 'غلط، جرّب تاني مرة واحدة';
+          persist();
         } else {
           locked[qi] = true;
           Array.prototype.forEach.call(document.querySelectorAll('#view .opt[data-q="' + qi + '"]'), function (x) {
@@ -1103,10 +1114,25 @@
           });
           cb.disabled = true;
           if (note) note.textContent = 'الإجابة الصح متعلمة بالأخضر';
+          persist();
           if (allDone()) setTimeout(finish, 250);
         }
       };
     });
+    // restore whatever he already answered before leaving the session
+    br.qs.forEach(function (q, qi) {
+      if (!locked[qi]) return;
+      var note = document.getElementById('qnote' + qi);
+      var cb = document.querySelector('[data-check="' + qi + '"]');
+      if (cb) cb.disabled = true;
+      Array.prototype.forEach.call(document.querySelectorAll('#view .opt[data-q="' + qi + '"]'), function (x) {
+        x.disabled = true;
+        if (+x.getAttribute('data-i') === q.a) x.classList.add('correct');
+        else if (+x.getAttribute('data-i') === wrongPick[qi]) x.classList.add('wrong');
+      });
+      if (note) note.textContent = (wrongPick[qi] !== undefined && wrongPick[qi] !== q.a) ? 'الإجابة الصح متعلمة بالأخضر' : 'صح';
+    });
+    if (allDone()) setTimeout(finish, 200);
   }
 
   function scenarioCard(step) {
