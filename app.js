@@ -207,17 +207,11 @@
 
   function buildSession(opts) {
     opts = opts || {};
-    var size = opts.size || 6;
     var due = dueList(), nw = shuffle(newList().slice());
-    var picked = [];
-    var nDue = Math.min(due.length, Math.max(0, Math.round(size * 0.6)));
-    picked = picked.concat(due.slice(0, nDue));
-    var rest = size - picked.length;
-    picked = picked.concat(nw.slice(0, rest));
-    if (picked.length < size) {
-      var extra = shuffle(ITEMS.filter(function (it) { return picked.indexOf(it) < 0; }));
-      picked = picked.concat(extra.slice(0, size - picked.length));
-    }
+    var picked = due.slice(0, 10);
+    var newCount = Math.max(2, Math.min(6, 12 - picked.length));
+    picked = picked.concat(nw.slice(0, newCount));
+    if (!picked.length) picked = shuffle(ITEMS.slice()).slice(0, 6);
     picked = shuffle(picked);
     var steps = [];
     picked.forEach(function (it, i) {
@@ -229,8 +223,23 @@
   }
 
   /* ================= التقييم ================= */
+  function nextIvl(ivl) {
+    var steps = [1, 2, 4, 8, 16, 30];
+    for (var i = 0; i < steps.length; i++) if (steps[i] > ivl) return steps[i];
+    return 30;
+  }
+
   function grade(key, ok) {
     var s = st(key);
+    if (sess) {
+      if (!sess.results) { sess.results = {}; sess.base = {}; }
+      if (!(key in sess.base)) sess.base[key] = { ivl: s.ivl || 0 };
+      if (!(key in sess.results)) { S.totals.answers++; if (ok) S.totals.correct++; }
+      sess.results[key] = ok;
+      if (ok) sess.right++; else sess.wrong++;
+      save();
+      return;
+    }
     s.seen++; S.totals.answers++;
     if (sess) { if (ok) sess.right++; else sess.wrong++; }
     if (ok) {
@@ -320,6 +329,9 @@
         '</div>';
     }
 
+    if (due > 0 && !doneToday) {
+      html += '<div class="muted mb" style="font-size:13px">عندك ' + due + ' جملة مستنية مراجعة، والجلسة هتبدأ بيهم.</div>';
+    }
     html += '<div class="stat">' +
       '<div><div class="n">' + (S.streak.last && daysBetween(S.streak.last, t) <= 1 ? S.streak.n : 0) + '</div><div class="l">يوم ورا يوم</div></div>' +
       '<div><div class="n">' + known + '</div><div class="l">جملة اتعلمتها</div></div>' +
@@ -535,6 +547,8 @@
   }
   function bindSpeak(step) {
     var it = BYKEY[step.item];
+    var graded = false;
+    function gradeOnce(ok) { if (graded) return; graded = true; grade(it.key, ok); }
     function reveal() {
       var r = document.getElementById('reveal');
       if (r) r.classList.remove('hidden');
@@ -545,7 +559,7 @@
     }
     document.getElementById('revealBtn').onclick = function () {
       reveal();
-      grade(it.key, false);
+      gradeOnce(false);
     };
     var say = document.getElementById('sayBtn');
     if (say) say.onclick = function () { speak(it.en); };
@@ -568,7 +582,7 @@
         var s = S.items[it.key] || st(it.key);
         if (r.score > (s.best || 0)) { s.best = r.score; save(); }
         S.totals.speakN++; S.totals.speakSum += r.score; save();
-        if (r.pass) grade(it.key, true); else grade(it.key, false);
+        gradeOnce(!!r.pass);
         reveal();
         showScore(r, text, it);
       }, function (err) {
@@ -624,8 +638,9 @@
       '<div class="row mt"><button class="btn small ghost" id="sayBtn2">' + ICO.say + ' اسمع</button>' +
       '<button class="btn primary" id="nextBtn" style="flex:1">كمّل</button></div></div>';
     document.getElementById('sayBtn2').onclick = function () { speak(it.en); };
-    document.getElementById('nextBtn').onclick = next;
-    document.getElementById('nextBtn').focus();
+    var nb = document.getElementById('nextBtn');
+    nb.onclick = function () { nb.disabled = true; next(); };
+    nb.focus();
   }
 
   function scenarioCard(step) {
@@ -663,13 +678,18 @@
             '<div class="en mt" style="font-size:15px">' + esc(right.t) + '</div>' +
             '<div class="muted">' + esc(right.why) + '</div>') +
           '<div class="mt"><button class="btn primary" id="nextBtn">خلص الجلسة</button></div></div>';
-        document.getElementById('nextBtn').onclick = next;
+        var nb2 = document.getElementById('nextBtn');
+        nb2.onclick = function () { nb2.disabled = true; next(); };
         if (sess) { if (ok) sess.right++; else sess.wrong++; }
       };
     });
   }
 
+  var nextLock = false;
   function next() {
+    if (nextLock) return;
+    nextLock = true;
+    setTimeout(function () { nextLock = false; }, 400);
     if (!sess) return;
     sess.i++;
     if (sess.i >= sess.steps.length) sessionDone();
@@ -686,15 +706,27 @@
     }
     var prev = S.days[t] || { items: 0, answers: 0, ok: 0, secs: 0 };
     var newItems = sess ? sess.items.length : 6;
+    var gradedN = 0, gradedOk = 0;
+    if (sess && sess.results) {
+      Object.keys(sess.results).forEach(function (k) { gradedN++; if (sess.results[k]) gradedOk++; });
+    }
     S.days[t] = {
       items: Math.max(prev.items, newItems),
-      answers: (prev.answers || 0) + answers,
-      ok: (prev.ok || 0) + okCount,
+      answers: (prev.answers || 0) + gradedN,
+      ok: (prev.ok || 0) + gradedOk,
       secs: (prev.secs || 0) + secs
     };
     if (S.streak.last !== t) {
       S.streak.n = (S.streak.last && daysBetween(S.streak.last, t) === 1) ? S.streak.n + 1 : 1;
       S.streak.last = t;
+    }
+    if (sess && sess.results) {
+      Object.keys(sess.results).forEach(function (k) {
+        var it = st(k), ok = sess.results[k], base = (sess.base && sess.base[k]) || { ivl: 0 };
+        it.seen++;
+        if (ok) { it.correct++; it.ivl = nextIvl(base.ivl || 0); it.due = addDays(t, it.ivl); }
+        else { it.wrong++; it.ivl = 1; it.due = addDays(t, 1); }
+      });
     }
     S.totals.sessions++;
     save();
