@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v41 · 2026-12-24';
+  var APP_V = 'v42 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -850,10 +850,10 @@
     S.pay = { unlocked: true, code: c, at: today(), first: today(), uses: 1 };
     save();
   }
-  function paywallCard() {
+  function paywallCard(head, body) {
     return '<div class="card" style="border-color:rgba(251,191,36,.45)">' +
-      '<div style="font-weight:800;font-size:17px">خلصت التلات دروس المجانية</div>' +
-      '<div class="muted" style="font-size:13px;margin-top:6px">الدرس الجاي فيه آخر الحروف، والأصوات المركبة، وكلمات الشغل، وجمل تبعتها للعميل.</div>' +
+      '<div style="font-weight:800;font-size:17px">' + esc(head || 'خلصت التلات دروس المجانية') + '</div>' +
+      '<div class="muted" style="font-size:13px;margin-top:6px">' + esc(body || 'الدرس الجاي فيه آخر الحروف، والأصوات المركبة، وكلمات الشغل، وجمل تبعتها للعميل.') + '</div>' +
       '<div class="mt" style="font-size:15.5px;line-height:1.9"><b style="font-size:27px;color:var(--gold)">149 ج.م</b> أول شهر، وبعدها <b>199 ج.م</b> في الشهر.</div>' +
       '<div class="muted" style="font-size:12.5px;margin-top:4px">أو <b style="color:var(--text)">1,990 ج.م</b> للسنة كلها، بتوفر <b style="color:var(--text)">398 ج.م</b> عن الدفع الشهري.</div>' +
       '<button class="btn primary mt" id="payBtn">عايز أشترك</button>' +
@@ -2257,7 +2257,8 @@
       var keys = u.items.map(function (_, i) { return u.id + ':' + i; });
       var done = keys.filter(learned).length;
       var lvl = Math.min(4, 1 + Math.floor(4 * done / keys.length));
-      html += '<div class="card tight"><div class="unitrow" role="button" tabindex="0" data-unit="' + u.id + '" style="border:0;padding:0">' +
+      var uLocked = !zUnlocked() && (window.UNITS[0] || {}).id !== u.id;
+      html += '<div class="card tight' + (uLocked ? ' locked' : '') + '"><div class="unitrow" role="button" tabindex="0" data-unit="' + u.id + '" style="border:0;padding:0">' +
         '<div class="ico">' + iconFor(u.id) + '</div>' +
         '<div class="txt"><div class="nm">' + esc(u.title) + '</div><div class="sub">' + esc(u.sub) + '</div></div>' +
         '<div style="text-align:center"><div class="pill ' + (done === keys.length ? 'green' : '') + '">مستوى ' + lvl + '</div>' +
@@ -2361,6 +2362,16 @@
     if (uid === 'mine') return viewMine();
     var u = (window.UNITS || []).filter(function (x) { return x.id === uid; })[0];
     if (!u) { go('library'); return; }
+    var u0 = (window.UNITS && window.UNITS[0]) ? window.UNITS[0].id : null;
+    if (!zUnlocked() && uid !== u0) {
+      view.innerHTML = '<div class="fade">' +
+        '<button class="btn small ghost" id="backBtn" style="margin-bottom:12px">→ رجوع</button>' +
+        '<h1>' + esc(u.title) + '</h1><div class="muted mb">' + esc(u.sub) + '</div>' +
+        paywallCard('الوحدة دي مع الاشتراك', 'الوحدة الأولى مفتوحة كعينة، وباقي وحدات جمل الشغل بتفتح مع الاشتراك.') + '</div>';
+      document.getElementById('backBtn').onclick = function () { go('library'); };
+      bindPaywall();
+      return;
+    }
     var html = '<button class="btn small ghost" id="backBtn" style="margin-bottom:12px">→ رجوع</button>' +
       '<h1>' + esc(u.title) + '</h1><div class="muted mb">' + esc(u.sub) + '</div><div class="card">';
     u.items.forEach(function (it, i) {
