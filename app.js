@@ -12,6 +12,8 @@
     items: {},           /* 'edit:0': {seen,correct,wrong,ivl,due,best} */
     totals: { answers: 0, correct: 0, speakN: 0, speakSum: 0, sessions: 0 },
     custom: [],
+    replies: [],
+    byType: {},
     settings: { rate: 0.9, voice: '', autoPlay: true, installHintSeen: false }
   };
   var S = load();
@@ -28,6 +30,8 @@
     base.settings = Object.assign(base.settings, s.settings || {});
     base.inflight = s.inflight || null;
     base.custom = s.custom || [];
+    base.replies = s.replies || [];
+    base.byType = s.byType || {};
     base.seenIntro = !!s.seenIntro;
     return base;
   }
@@ -273,6 +277,19 @@
     opts = opts || {};
     var size = Math.max(2, Math.min(12, opts.size || 6));
     var due = dueList(), nw = shuffle(newList().slice());
+    if (opts.only === 'mine') {
+      var mine = shuffle(ITEMS.filter(function (x) { return x.unit === 'mine'; }));
+      var stepsM = [];
+      mine.slice(0, size).forEach(function (it, i) {
+        stepsM.push({ type: (i % 2 === 0 ? 'listen' : 'meaning'), item: it.key });
+        stepsM.push({ type: (opts.quiet ? 'produce' : (i % 2 === 1 ? 'speak' : 'produce')), item: it.key });
+      });
+      if (SCEN.length) stepsM.push({ type: 'scenario', scen: Math.floor(Math.random() * SCEN.length) });
+      return { steps: stepsM, i: 0, right: 0, wrong: 0, start: Date.now(), requeued: {},
+        tally: { answers: 0, ok: 0, first: { answers: 0, ok: 0 }, by: {} }, planned: stepsM.length,
+        items: mine.slice(0, size).map(function (p) { return p.key; }) };
+    }
+    if (opts.dueOnly) due = due.slice(0, size);
     nw = nw.filter(function (x) { return x.unit === 'mine'; }).concat(nw.filter(function (x) { return x.unit !== 'mine'; }));
     var picked = due.slice(0, size);
     var newCount = Math.max(0, size - picked.length);
@@ -287,10 +304,10 @@
       steps.push({ type: prod, item: it.key });
     });
     var BR = window.BRIEFS || [];
-    if (BR.length) steps.push({ type: 'brief', brief: Math.floor(Math.random() * BR.length) });
+    if (BR.length && !opts.dueOnly) steps.push({ type: 'brief', brief: Math.floor(Math.random() * BR.length) });
     if (SCEN.length) steps.push({ type: 'scenario', scen: Math.floor(Math.random() * SCEN.length) });
     return { steps: steps, i: 0, right: 0, wrong: 0, start: Date.now(), requeued: {},
-      tally: { answers: 0, ok: 0 }, planned: steps.length,
+      tally: { answers: 0, ok: 0, first: { answers: 0, ok: 0 }, by: {} }, planned: steps.length,
       items: picked.map(function (p) { return p.key; }) };
   }
 
@@ -301,13 +318,19 @@
     return 30;
   }
 
-  function grade(key, ok) {
+  function grade(key, ok, type) {
     var s = st(key);
     if (sess) {
       if (!sess.results) { sess.results = {}; sess.base = {}; }
       if (!sess.requeued) sess.requeued = {};
-      if (!sess.tally) sess.tally = { answers: 0, ok: 0 };
+      if (!sess.tally) sess.tally = { answers: 0, ok: 0, first: { answers: 0, ok: 0 }, by: {} };
+      if (!sess.tally.first) sess.tally.first = { answers: 0, ok: 0 };
+      if (!sess.tally.by) sess.tally.by = {};
       sess.tally.answers++; if (ok) sess.tally.ok++;
+      var wasFirst = !(key in sess.results);
+      if (wasFirst) { sess.tally.first.answers++; if (ok) sess.tally.first.ok++; }
+      var bt = sess.tally.by[type || 'other'] || (sess.tally.by[type || 'other'] = { answers: 0, ok: 0 });
+      bt.answers++; if (ok) bt.ok++;
       if (!(key in sess.base)) sess.base[key] = { ivl: s.ivl || 0 };
       if (!(key in sess.results)) { S.totals.answers++; if (ok) S.totals.correct++; }
       sess.results[key] = ok;
@@ -387,7 +410,7 @@
     else if (route.name === 'session') viewSession();
     else if (route.name === 'library') viewLibrary();
     else if (route.name === 'unit') viewUnit(route.arg);
-    else if (route.name === 'add') viewAdd();
+    else if (route.name === 'add') viewAdd(route.arg);
     else if (route.name === 'stats') viewStats();
     else if (route.name === 'settings') viewSettings();
   }
@@ -405,7 +428,7 @@
     var html = '';
     if (!S.seenIntro) {
       html += '<div class="card"><h2>إزاي التطبيق بيمشي</h2>' +
-        '<div class="muted">جلسة قصيرة كل يوم: ٦ جُمل.</div>' +
+        '<div class="muted">جلسة قصيرة كل يوم: ٦ جمل.</div>' +
         '<div class="muted">كل جملة بتتسمع، بتتكتب بالإنجليزي، وبتتقال بصوتك.</div>' +
         '<div class="muted">وآخر حاجة موقف عميل تختار ترد عليه إزاي.</div>' +
         '<button class="btn primary mt" id="introBtn">فهمت، يلا</button></div>';
@@ -423,7 +446,7 @@
     if (!doneToday) {
       html += '<div class="card" style="background:linear-gradient(160deg,#16213c,#121a2e)">' +
         '<div class="row" style="justify-content:space-between">' +
-        '<div><div class="big">جلسة النهاردة</div><div class="muted">6 جُمل · 5 دقايق · سماع ونطق</div></div>' +
+        '<div><div class="big">جلسة النهاردة</div><div class="muted">6 جمل · 5 دقايق · سماع ونطق</div></div>' +
         '<div class="hico">' + ICO.phones + '</div></div>' +
         '<div class="mt2"><button class="btn primary" id="startBtn">يلا نبدأ</button></div>' +
         '<div class="mt"><button class="btn small ghost" id="quietBtn" style="width:100%">جلسة من غير كلام (مش هتكلم دلوقتي)</button></div>' +
@@ -434,22 +457,22 @@
       html += '<div class="card center">' +
         '<div class="hico">' + ICO.check + '</div>' +
         '<div class="big">خلصت النهاردة</div>' +
-        '<div class="muted">' + (d.items || 6) + ' جُمل · ' + (d.answers || 12) + ' سؤال · ' + Math.round((d.ok || 0) * 100 / Math.max(1, d.answers || 1)) + '٪ صح</div>' +
+        '<div class="muted">' + (d.items || 6) + ' جمل · ' + (d.answers || 12) + ' سؤال · ' + Math.round(((d.firstOk != null ? d.firstOk : d.ok) || 0) * 100 / Math.max(1, (d.firstN || d.answers) || 1)) + '٪ من أول محاولة</div>' +
         '<div class="mt2"><button class="btn" id="extraBtn">جلسة زيادة (اختياري)</button></div>' +
         '</div>';
     }
 
     var tmr = ITEMS.filter(function (it) { var x = S.items[it.key]; return x && x.seen > 0 && x.due === addDays(t, 1); }).length;
     if (doneToday && tmr > 0) {
-      html += '<div class="muted mb" style="font-size:13px">بكرة مستنيك ' + tmr + ' جمل للمراجعة.</div>';
+      html += '<div class="muted mb" style="font-size:13px">بكرة: ' + tmr + ' جمل للمراجعة.</div>';
     }
     if (due > 0 && !doneToday) {
-      html += '<div class="muted mb" style="font-size:13px">عندك ' + due + ' جملة مستنية مراجعة، والجلسة هتبدأ بيهم.</div>';
+      html += '<div class="muted mb" style="font-size:13px">عندك ' + due + ' جمل مستنية مراجعة النهاردة، والجلسة هتبدأ بيهم.</div>';
     }
     html += '<div class="stat">' +
       '<div><div class="n">' + streakView().n + '</div><div class="l">يوم ورا يوم</div></div>' +
       '<div><div class="n">' + known + '</div><div class="l">جملة اتقنتها</div></div>' +
-      '<div><div class="n">' + due + '</div><div class="l">مستنية مراجعة</div></div>' +
+      '<div><div class="n">' + due + '</div><div class="l">مستنية النهاردة</div></div>' +
       '</div>';
 
     html += '<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">جملة النهاردة</h2><button class="btn small ghost" id="podSay">' + ICO.say + ' اسمع</button></div>' +
@@ -488,8 +511,8 @@
   function hashStr(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
 
   /* ---------- الجلسة ---------- */
-  function startSession(size, quiet) {
-    sess = buildSession({ size: size, quiet: !!quiet });
+  function startSession(size, quiet, extra) {
+    sess = buildSession(Object.assign({ size: size, quiet: !!quiet }, extra || {}));
     saveInflight();
     go('session');
   }
@@ -603,7 +626,7 @@
           if (x.getAttribute('data-ok') === '1') x.classList.add('correct');
           else if (x === b) x.classList.add('wrong');
         });
-        grade(it.key, ok);
+        grade(it.key, ok, 'listen');
         feedback(ok, it, ok ? '' : 'اللي سمعته كان:');
       };
     });
@@ -633,7 +656,7 @@
           if (x.getAttribute('data-ok') === '1') x.classList.add('correct');
           else if (x === b) x.classList.add('wrong');
         });
-        grade(it.key, ok);
+        grade(it.key, ok, 'meaning');
         feedback(ok, it, '');
         if (!ok) {
           var other = itemByAr(b.innerText.trim());
@@ -702,7 +725,7 @@
       var ok = chosen.length === w.length && said.toLowerCase() === w.join(' ').toLowerCase();
       Array.prototype.forEach.call(pool.querySelectorAll('.word'), function (b) { b.disabled = true; });
       Array.prototype.forEach.call(slot.querySelectorAll('.word'), function (b) { b.disabled = true; });
-      grade(it.key, ok);
+      grade(it.key, ok, 'build');
       feedback(ok, it, ok ? '' : 'الترتيب الصح:');
       if (!ok) {
         chosen = w.map(function (x, i) { return i; });
@@ -739,7 +762,7 @@
   function bindProduce(step) {
     var it = BYKEY[step.item];
     var graded = false;
-    function gradeOnce(ok) { if (graded) return; graded = true; grade(it.key, ok); }
+    function gradeOnce(ok) { if (graded) return; graded = true; grade(it.key, ok, 'produce'); }
     var input = document.getElementById('prodInput');
     function reveal() {
       var r = document.getElementById('reveal'); if (r) r.classList.remove('hidden');
@@ -824,7 +847,7 @@
   function bindSpeak(step) {
     var it = BYKEY[step.item];
     var graded = false;
-    function gradeOnce(ok) { if (graded) return; graded = true; grade(it.key, ok); }
+    function gradeOnce(ok) { if (graded) return; graded = true; grade(it.key, ok, 'speak'); }
     function reveal() {
       var r = document.getElementById('reveal');
       if (r) r.classList.remove('hidden');
@@ -939,10 +962,17 @@
   function bindBrief(step) {
     var br = (window.BRIEFS || [])[step.brief];
     var picks = {}, tries = {}, locked = {}, right = 0;
-    function tally(ok) {
+    function tally(ok, qi) {
       if (sess) {
-        if (!sess.tally) sess.tally = { answers: 0, ok: 0 };
+        if (!sess.tally) sess.tally = { answers: 0, ok: 0, first: { answers: 0, ok: 0 }, by: {} };
+        if (!sess.tally.first) sess.tally.first = { answers: 0, ok: 0 };
+        if (!sess.tally.by) sess.tally.by = {};
         sess.tally.answers++; if (ok) sess.tally.ok++;
+        var bt = sess.tally.by.brief || (sess.tally.by.brief = { answers: 0, ok: 0 });
+        bt.answers++; if (ok) bt.ok++;
+        tries[qi] = tries[qi] || 0;
+        if (tries[qi] === 0) { sess.tally.first.answers++; if (ok) sess.tally.first.ok++; }
+        tries[qi] = tries[qi] + 1;
         if (ok) sess.right++; else sess.wrong++;
       }
     }
@@ -973,7 +1003,7 @@
         if (picks[qi] === undefined) { toast('اختار إجابة الأول'); return; }
         var ok = picks[qi] === br.qs[qi].a;
         var note = document.getElementById('qnote' + qi);
-        tally(ok);
+        tally(ok, qi);
         if (ok) {
           right++; locked[qi] = true;
           Array.prototype.forEach.call(document.querySelectorAll('#view .opt[data-q="' + qi + '"]'), function (x) {
@@ -982,8 +1012,7 @@
           });
           cb.disabled = true; if (note) note.textContent = 'صح';
           if (allDone()) setTimeout(finish, 250);
-        } else if (!tries[qi]) {
-          tries[qi] = 1;
+        } else if (!locked[qi] && (tries[qi] || 0) < 2) {
           Array.prototype.forEach.call(document.querySelectorAll('#view .opt[data-q="' + qi + '"]'), function (x) {
             if (+x.getAttribute('data-i') === picks[qi]) x.classList.add('wrong');
             x.style.borderColor = '';
@@ -1071,8 +1100,13 @@
           nb2.disabled = true; next();
         };
         if (sess) {
-          if (!sess.tally) sess.tally = { answers: 0, ok: 0 };
+          if (!sess.tally) sess.tally = { answers: 0, ok: 0, first: { answers: 0, ok: 0 }, by: {} };
+          if (!sess.tally.first) sess.tally.first = { answers: 0, ok: 0 };
+          if (!sess.tally.by) sess.tally.by = {};
           sess.tally.answers++; if (ok) sess.tally.ok++;
+          sess.tally.first.answers++; if (ok) sess.tally.first.ok++;
+          var bt2 = sess.tally.by.scenario || (sess.tally.by.scenario = { answers: 0, ok: 0 });
+          bt2.answers++; if (ok) bt2.ok++;
           if (ok) sess.right++; else sess.wrong++;
         }
       };
@@ -1106,12 +1140,24 @@
     else if (sess && sess.results) {
       Object.keys(sess.results).forEach(function (k) { gradedN++; if (sess.results[k]) gradedOk++; });
     }
+    var firstN = 0, firstOk = 0;
+    if (sess && sess.tally && sess.tally.first) { firstN = sess.tally.first.answers; firstOk = sess.tally.first.ok; }
+    else { firstN = gradedN; firstOk = gradedOk; }
     S.days[t] = {
       items: Math.max(prev.items, newItems),
       answers: (prev.answers || 0) + gradedN,
       ok: (prev.ok || 0) + gradedOk,
+      firstN: (prev.firstN || 0) + firstN,
+      firstOk: (prev.firstOk || 0) + firstOk,
       secs: (prev.secs || 0) + secs
     };
+    if (sess && sess.tally && sess.tally.by) {
+      S.byType = S.byType || {};
+      Object.keys(sess.tally.by).forEach(function (k) {
+        var a = S.byType[k] || (S.byType[k] = { answers: 0, ok: 0 });
+        a.answers += sess.tally.by[k].answers; a.ok += sess.tally.by[k].ok;
+      });
+    }
     var usedFreeze = false;
     if (S.streak.last !== t) {
       var gap = S.streak.last ? daysBetween(S.streak.last, t) : -1;
@@ -1138,10 +1184,10 @@
     view.innerHTML = '<div class="fade center" style="padding-top:26px">' +
       '<div class="hico big">' + ICO.check + '</div>' +
       '<h1>خلصت جلسة النهاردة</h1>' +
-      '<div class="muted">' + newItems + ' جُمل · ' + (secs < 60 ? 'أقل من دقيقة' : minsLabel(Math.round(secs / 60))) + ' · ' + S.streak.n + ' يوم ورا يوم</div>' +
+      '<div class="muted">' + newItems + ' جمل · ' + (secs < 60 ? 'أقل من دقيقة' : minsLabel(Math.round(secs / 60))) + ' · ' + S.streak.n + ' يوم ورا يوم</div>' +
       '<div class="stat mt2">' +
       '<div><div class="n">' + S.streak.n + '</div><div class="l">يوم ورا يوم</div></div>' +
-      '<div><div class="n">' + due + '</div><div class="l">مستنية مراجعة</div></div>' +
+      '<div><div class="n">' + due + '</div><div class="l">مستنية النهاردة</div></div>' +
       '<div><div class="n">' + ITEMS.filter(function (i) { return mastered(i.key); }).length + '</div><div class="l">متقن</div></div>' +
       '</div>' +
       (usedFreeze ? '<div class="card" style="text-align:right;border-color:rgba(52,211,153,.45)"><div class="muted">غبت يوم، فالفريز حفظلك الستريك. فاضلك ' + S.freeze.n + ' فريز الشهر ده.</div></div>' : '') +
@@ -1206,24 +1252,27 @@
     return { edit: ICO.film, client: ICO.chat, call: ICO.call, daily: ICO.cup, sounds: ICO.sound, work: ICO.bag }[id] || ICO.bag;
   }
 
-  function viewAdd() {
+  function viewAdd(editId) {
+    var edit = editId ? (S.custom || []).filter(function (x) { return x.id === editId; })[0] : null;
+    var eEn = edit ? edit.en : '', eAr = edit ? edit.ar : '';
+    var eN = (edit && edit.near) || [], eA = (edit && edit.nearAr) || [];
     var html = '<button class="btn small ghost" id="backBtn" style="margin-bottom:12px">→ رجوع</button>' +
-      '<h1>ضيف جملة</h1>' +
+      '<h1>' + (edit ? 'عدّل الجملة' : 'ضيف جملة') + '</h1>' +
       '<div class="muted mb">خد جملة من رسالة عميل حقيقية، وحطها هنا. هتدخل جلساتك زي أي جملة.</div>' +
       '<div class="card">' +
       '<div class="muted" style="font-size:12.5px">الجملة بالإنجليزي</div>' +
-      '<input id="addEn" dir="ltr" placeholder="e.g. Could you send the logo as a PNG?" style="width:100%;margin-top:6px;padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:15px;font-family:inherit">' +
+      '<input id="addEn" dir="ltr" value="' + esc(eEn) + '" placeholder="e.g. Could you send the logo as a PNG?" style="width:100%;margin-top:6px;padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:15px;font-family:inherit">' +
       '<div class="muted mt" style="font-size:12.5px">معناها بالمصري</div>' +
-      '<input id="addAr" placeholder="مثال: ممكن تبعت اللوجو PNG؟" style="width:100%;margin-top:6px;padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:15px;font-family:inherit">' +
+      '<input id="addAr" value="' + esc(eAr) + '" placeholder="مثال: ممكن تبعت اللوجو PNG؟" style="width:100%;margin-top:6px;padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:15px;font-family:inherit">' +
       '<div class="divider"></div>' +
       '<div class="muted" style="font-size:12.5px">اختياري: شكلين قريبين من الجملة بالإنجليزي</div>' +
       '<div class="muted" style="font-size:11.5px;margin-top:3px">لو كتبتهم، الاختيارات في الجلسة تبقى قريبة من جملتك بدل ما تتجاب من جمل تانية.</div>' +
-      '<input id="nearEn1" dir="ltr" placeholder="e.g. Could you send the logo as a JPG?" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:14px;font-family:inherit">' +
-      '<input id="nearEn2" dir="ltr" placeholder="e.g. Can you resend the logo file?" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:14px;font-family:inherit">' +
+      '<input id="nearEn1" dir="ltr" value="' + esc(eN[0] || '') + '" placeholder="e.g. Could you send the logo as a JPG?" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:14px;font-family:inherit">' +
+      '<input id="nearEn2" dir="ltr" value="' + esc(eN[1] || '') + '" placeholder="e.g. Can you resend the logo file?" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:14px;font-family:inherit">' +
       '<div class="muted mt" style="font-size:12.5px">اختياري: شكلين قريبين من المعنى بالمصري</div>' +
-      '<input id="nearAr1" placeholder="مثال: ممكن تبعت اللوجو JPG؟" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:14px;font-family:inherit">' +
-      '<input id="nearAr2" placeholder="مثال: ابعتلي اللوجو تاني" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:14px;font-family:inherit">' +
-      '<button class="btn primary mt" id="saveBtn">حفظ الجملة</button>' +
+      '<input id="nearAr1" value="' + esc(eA[0] || '') + '" placeholder="مثال: ممكن تبعت اللوجو JPG؟" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:14px;font-family:inherit">' +
+      '<input id="nearAr2" value="' + esc(eA[1] || '') + '" placeholder="مثال: ابعتلي اللوجو تاني" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:14px;font-family:inherit">' +
+      '<button class="btn primary mt" id="saveBtn">' + (edit ? 'احفظ التعديل' : 'حفظ الجملة') + '</button>' +
       '</div>';
     view.innerHTML = '<div class="fade">' + html + '</div>';
     document.getElementById('backBtn').onclick = function () { go('library'); };
@@ -1235,6 +1284,12 @@
       var near = [pick('nearEn1'), pick('nearEn2')].filter(function (x) { return x && x.toLowerCase() !== en.toLowerCase(); });
       var nearAr = [pick('nearAr1'), pick('nearAr2')].filter(function (x) { return x && x !== ar; });
       S.custom = S.custom || [];
+      if (edit) {
+        edit.en = en; edit.ar = ar; edit.near = near.slice(0, 2); edit.nearAr = nearAr.slice(0, 2);
+        var o = BYKEY['mine:' + edit.id];
+        if (o) { o.en = en; o.ar = ar; o.near = edit.near; o.nearAr = edit.nearAr; }
+        save(); toast('اتعدلت'); go('unit', 'mine'); return;
+      }
       S.custom.push({ id: Date.now().toString(36), en: en, ar: ar, near: near.slice(0, 2), nearAr: nearAr.slice(0, 2) });
       save();
       registerCustom();
@@ -1269,7 +1324,9 @@
   function viewMine() {
     var list = S.custom || [];
     var html = '<button class="btn small ghost" id="backBtn" style="margin-bottom:12px">→ رجوع</button>' +
-      '<h1>جملاتي</h1><div class="muted mb">' + list.length + ' جملة ضفتها انت</div><div class="card">';
+      '<h1>جملاتي</h1><div class="muted mb">' + list.length + ' جملة ضفتها انت</div>' +
+      (list.length ? '<button class="btn primary mb" id="minePractice">اتمرن على جملاتي (' + Math.min(4, list.length) + ')</button>' : '') +
+      '<div class="card">';
     if (!list.length) html += '<div class="muted">لسه مفيش. اضغط "+ ضيف جملة" في المكتبة.</div>';
     list.forEach(function (c) {
       var s = S.items['mine:' + c.id];
@@ -1278,11 +1335,17 @@
         '<div style="flex:1;min-width:0"><div class="en" style="font-size:14.5px">' + esc(c.en) + '</div>' +
         '<div class="muted" style="font-size:12px">' + esc(c.ar) + '</div></div>' +
         '<button class="btn small ghost" data-say="' + esc(c.id) + '" aria-label="اسمع الجملة">' + ICO.say + '</button>' +
+        '<button class="btn small ghost" data-edit="' + esc(c.id) + '" aria-label="عدّل الجملة">✎</button>' +
         '<button class="btn small ghost" data-del="' + esc(c.id) + '" aria-label="امسح الجملة">✕</button></div>';
     });
     html += '</div>';
     view.innerHTML = '<div class="fade">' + html + '</div>';
     document.getElementById('backBtn').onclick = function () { go('library'); };
+    var mp = document.getElementById('minePractice');
+    if (mp) mp.onclick = function () { startSession(Math.min(4, (S.custom || []).length), false, { only: 'mine' }); };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-edit]'), function (b) {
+      b.onclick = function (e) { e.stopPropagation(); go('add', b.getAttribute('data-edit')); };
+    });
     Array.prototype.forEach.call(document.querySelectorAll('[data-row]'), function (r) {
       r.onclick = function () { var c = (S.custom || []).filter(function (x) { return x.id === r.getAttribute('data-row'); })[0]; if (c) speak(c.en); };
     });
@@ -1359,6 +1422,29 @@
       });
       html += '</div>';
     }
+    var BT = S.byType || {};
+    var btLabels = [['listen', 'استماع'], ['meaning', 'معنى'], ['build', 'ترتيب'], ['speak', 'نطق'], ['produce', 'كتابة'], ['brief', 'بريف'], ['scenario', 'رد على عميل']];
+    var btRows = btLabels.filter(function (x) { return BT[x[0]] && BT[x[0]].answers; });
+    if (btRows.length) {
+      html += '<div class="card"><h2>الصح حسب النوع</h2>';
+      btRows.forEach(function (x) {
+        var v = BT[x[0]];
+        var pct = Math.round(100 * v.ok / Math.max(1, v.answers));
+        html += '<div class="row" style="justify-content:space-between;margin-top:6px"><div class="muted">' + x[1] + ' <span style="font-size:11px">(' + v.answers + ' سؤال)</span></div><div style="font-weight:700">' + pct + '٪</div></div>' +
+          '<div class="bar" style="margin-top:4px"><i style="width:' + pct + '%"></i></div>';
+      });
+      html += '</div>';
+    }
+    var dl = dueList();
+    if (dl.length) {
+      html += '<div class="card"><h2>مستنية مراجعة النهاردة (' + dl.length + ')</h2>';
+      dl.slice(0, 6).forEach(function (it) {
+        html += '<div class="itemrow"><div style="flex:1;min-width:0"><div class="en" style="font-size:13.5px">' + esc(it.en) + '</div>' +
+          '<div class="muted" style="font-size:12px">' + esc(it.ar) + '</div></div></div>';
+      });
+      if (dl.length > 6) html += '<div class="muted" style="font-size:12px;margin-top:6px">و' + (dl.length - 6) + ' كمان</div>';
+      html += '<button class="btn primary mt" id="revBtn">ابدأ مراجعة (' + Math.min(8, dl.length) + ')</button></div>';
+    }
     if ((S.replies || []).length) {
       html += '<div class="card"><h2>ردودك على العملاء</h2>';
       (S.replies || []).slice(0, 3).forEach(function (r) {
@@ -1374,6 +1460,8 @@
       b.onclick = function () { speak(BYKEY[b.getAttribute('data-say')].en); };
     });
     document.getElementById('quickBtn').onclick = function () { startSession(4); };
+    var rv = document.getElementById('revBtn');
+    if (rv) rv.onclick = function () { startSession(Math.min(8, dueList().length), false, { dueOnly: true }); };
   }
 
   /* ---------- الإعدادات ---------- */
