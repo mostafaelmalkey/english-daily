@@ -274,7 +274,18 @@
     t.textContent = msg; t.classList.add('show');
     clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, 2200);
   }
-  function go(name, arg) { route = { name: name, arg: arg || null }; render(); window.scrollTo(0, 0); }
+  function go(name, arg) {
+    route = { name: name, arg: arg || null };
+    try { history.pushState({ r: name, a: arg || null }, '', '#' + name); } catch (e) {}
+    render();
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('popstate', function (ev) {
+    var st = ev.state || {};
+    if (sess && st.r !== 'session') sess = null;
+    route = { name: st.r || 'home', arg: st.a || null };
+    render();
+  });
 
   var ICONS = {
     home: '<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/></svg>',
@@ -291,10 +302,14 @@
     }).join('');
   }
 
-  function render() {
+  function updateHeader() {
     var streakN = S.streak.last && daysBetween(S.streak.last, today()) <= 1 ? S.streak.n : 0;
     var hs = document.getElementById('hdrStreak');
     hs.innerHTML = ICO.flame + ' <span>' + streakN + '</span>';
+  }
+
+  function render() {
+    updateHeader();
     document.getElementById('app').classList.remove('hidden');
     nav.classList.toggle('hidden', route.name === 'session');
     renderNav();
@@ -450,9 +465,15 @@
 
   function bindListen(step) {
     var it = BYKEY[step.item];
+    var playBtn = document.getElementById('playBtn');
+    if (!voices.length) {
+      playBtn.style.display = 'none';
+      var card = document.querySelector('#view .card');
+      if (card) card.innerHTML += '<div class="pill gold mt" style="font-size:12px">الصوت مش شغال على الجهاز ده، فالسؤال بقى قراءة: اختار الجملة الصح.</div>';
+    }
     function play() { speak(it.en); }
-    document.getElementById('playBtn').onclick = play;
-    if (S.settings.autoPlay) setTimeout(play, 320);
+    playBtn.onclick = play;
+    if (S.settings.autoPlay && voices.length) setTimeout(play, 320);
     Array.prototype.forEach.call(document.querySelectorAll('#opts .opt'), function (b) {
       b.onclick = function () {
         var ok = b.getAttribute('data-ok') === '1';
@@ -842,7 +863,9 @@
       '</div>';
     delete S.inflight;
     sess = null;
+    route = { name: 'done', arg: null };
     save();
+    updateHeader();
     document.getElementById('homeBtn').onclick = function () { go('home'); };
     nav.classList.remove('hidden');
   }
@@ -915,8 +938,9 @@
     var answers = S.totals.answers || 0;
     var acc = answers ? Math.round(100 * (S.totals.correct || 0) / answers) : 0;
     var speakAvg = S.totals.speakN ? Math.round(S.totals.speakSum / S.totals.speakN) : 0;
+    var seenN = ITEMS.filter(function (i) { var x = S.items[i.key]; return !!(x && x.seen); }).length;
     var masteredN = ITEMS.filter(function (i) { return mastered(i.key); }).length;
-    var learningN = ITEMS.filter(function (i) { return learned(i.key) && !mastered(i.key); }).length;
+    var learningN = seenN - masteredN;
 
     var week = [];
     for (var i = 6; i >= 0; i--) { var k = addDays(t, -i); week.push({ k: k, on: !!S.days[k] }); }
@@ -946,7 +970,7 @@
     html += '<div class="card"><h2>حالة الجمل</h2>' +
       '<div class="row" style="justify-content:space-between"><div class="muted">متقنة</div><div>' + masteredN + '</div></div>' +
       '<div class="row" style="justify-content:space-between;margin-top:6px"><div class="muted">بتتعلمها</div><div>' + learningN + '</div></div>' +
-      '<div class="row" style="justify-content:space-between;margin-top:6px"><div class="muted">لسه مفتوحتش</div><div>' + (ITEMS.length - masteredN - learningN) + '</div></div></div>';
+      '<div class="row" style="justify-content:space-between;margin-top:6px"><div class="muted">لسه مفتوحتش</div><div>' + (ITEMS.length - seenN) + '</div></div></div>';
 
     var weak = ITEMS.filter(function (i) { var s = S.items[i.key]; return s && s.wrong > 0; })
       .sort(function (a, b) { return S.items[b.key].wrong - S.items[a.key].wrong; }).slice(0, 4);
