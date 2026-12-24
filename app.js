@@ -4,6 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
+  var APP_V = 'v20 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -262,9 +263,9 @@
       try { rec.stop(); } catch (e) {}
       onFail('timeout');
     }, 8000);
-    var finish = function (fn, arg) { return function () { clearTimeout(guard); fn(arg); }; };
-    var okResult = onResult, okFail = onFail;
-    onResult = finish(okResult); onFail = finish(okFail);
+    var _onResult = onResult, _onFail = onFail;
+    onResult = function (text) { clearTimeout(guard); _onResult(text); };
+    onFail = function (err) { clearTimeout(guard); _onFail(err); };
     try { rec.start(); } catch (e) { clearTimeout(guard); recBusy = false; onFail('error'); }
   }
 
@@ -288,8 +289,7 @@
         stepsM.push({ type: (i % 2 === 0 ? 'listen' : 'meaning'), item: it.key });
         stepsM.push({ type: (opts.quiet ? 'produce' : (i % 2 === 1 ? 'speak' : 'produce')), item: it.key });
       });
-      if (SCEN.length) stepsM.push({ type: 'scenario', scen: Math.floor(Math.random() * SCEN.length) });
-      return { steps: stepsM, i: 0, right: 0, wrong: 0, start: Date.now(), requeued: {}, quiet: !!opts.quiet,
+      return { steps: stepsM, i: 0, right: 0, wrong: 0, start: Date.now(), requeued: {}, quiet: !!opts.quiet, kind: 'drill',
         tally: { answers: 0, ok: 0, first: { answers: 0, ok: 0 }, by: {} }, planned: stepsM.length,
         items: mine.slice(0, size).map(function (p) { return p.key; }) };
     }
@@ -847,11 +847,19 @@
     var mic = document.getElementById('micProd');
     if (mic) mic.onclick = function () {
       if (recBusy) return;
-      mic.textContent = 'بتسمعك...';
+      var micHTML = mic.innerHTML;
+      mic.innerHTML = 'بتسمعك...';
       startRec.target = it.en;
-      startRec(function (text) { mic.textContent = 'قولها بالمايك'; if (text) evaluate(text); },
+      startRec(function (text) {
+        mic.innerHTML = micHTML;
+        if (!text) { toast('مسمعتش حاجة، جرب تاني'); return; }
+        var rr = compare(it.en, text);
+        reveal();
+        gradeOnce(!!rr.pass);
+        showScore(rr, text, it, 'spoken');
+      },
         function (err) {
-          mic.textContent = 'قولها بالمايك';
+          mic.innerHTML = micHTML;
           var msg = (err === 'not-allowed' || err === 'service-not-allowed')
             ? 'المايك مقفول. من إعدادات المتصفح: الموقع ده ← المايك ← السماح، وبعدين جرب تاني.'
             : err === 'no-speech' ? 'مسمعتش حاجة. جرب تاني وقولها أوضح.'
@@ -865,7 +873,7 @@
             var rm = document.getElementById('retryMic2');
             if (rm) rm.onclick = function () { fb.innerHTML = ''; mic.click(); };
             var sl = document.getElementById('saidLoud2');
-            if (sl) sl.onclick = function () { fb.innerHTML = ''; reveal(); gradeOnce(true); next(); };
+            if (sl) sl.onclick = function () { fb.innerHTML = ''; reveal(); next(); };
           }
         });
     };
@@ -927,22 +935,32 @@
       startRec.target = it.en;
       startRec(function (text) {
         mic.classList.remove('rec');
-        state.textContent = '';
+        state.textContent = 'دوس واتكلم';
         var r = compare(it.en, text);
         var s = S.items[it.key] || st(it.key);
-        if (r.score > (s.best || 0)) { s.best = r.score; save(); }
-        S.totals.speakN++; S.totals.speakSum += r.score; save();
+        if (!s.speakCounted) { s.speakCounted = 1; S.totals.speakN++; S.totals.speakSum += r.score; }
+        else if (r.score > (s.best || 0)) { S.totals.speakSum += (r.score - (s.best || 0)); }
+        if (r.score > (s.best || 0)) s.best = r.score;
+        save();
         gradeOnce(!!r.pass);
         reveal();
         showScore(r, text, it);
       }, function (err) {
         mic.classList.remove('rec');
+        var ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
         if (err === 'not-allowed' || err === 'service-not-allowed') {
-          state.textContent = 'المايك مقفول. من إعدادات المتصفح: الموقع ده ← المايك ← السماح، وبعدين جرب تاني.';
+          state.textContent = ios ? 'المايك مقفول. من إعدادات الآيفون: الإعدادات ← سفاري ← المايكروفون ← اسمح، وبعدين جرب تاني.'
+            : 'المايك مقفول. من إعدادات المتصفح: الموقع ده ← المايك ← السماح، وبعدين جرب تاني.';
         } else if (err === 'no-speech') {
           state.textContent = 'مسمعتش حاجة. جرب تاني وقولها أوضح.';
+        } else if (err === 'audio-capture') {
+          state.textContent = 'مفيش مايك متاح على الجهاز ده.';
+        } else if (err === 'network') {
+          state.textContent = 'التعرف على الكلام محتاج نت، والنت وقع.';
+        } else if (err === 'unsupported') {
+          state.textContent = 'المتصفح ده مش بيدعم التعرف على الكلام.';
         } else {
-          state.textContent = err === 'timeout' ? 'مسمعتش حاجة، جرب تاني.' : 'حصلت مشكلة في المايك.';
+          state.textContent = err === 'timeout' ? 'مسمعتش حاجة في الوقت، جرب تاني.' : 'حصلت مشكلة في المايك.';
         }
         var fb = document.getElementById('fb');
         if (fb && !fb.innerHTML) {
@@ -977,7 +995,13 @@
       '<button class="btn small primary" id="nextBtn">كمّل</button></div></div>';
     fb.scrollIntoView({ behavior: 'smooth', block: 'center' });
     document.getElementById('nextBtn').onclick = next;
-    document.getElementById('againBtn').onclick = function () { fb.innerHTML = ''; var m = document.getElementById('micBtn'); if (m) m.click(); };
+    document.getElementById('againBtn').onclick = function () {
+      fb.innerHTML = '';
+      var m = document.getElementById('micBtn');
+      if (m) { m.click(); return; }
+      var inp = document.getElementById('prodInput');
+      if (inp) { inp.disabled = false; inp.focus(); }
+    };
   }
 
   function feedback(ok, it, prefix) {
@@ -1178,6 +1202,23 @@
 
   function sessionDone() {
     var t = today();
+    if (sess && sess.kind === 'drill') {
+      var secsD = Math.round((Date.now() - sess.start) / 1000);
+      S.totals.sessions++;
+      save();
+      view.innerHTML = '<div class="fade center" style="padding-top:26px">' +
+        '<div class="hico big">' + ICO.check + '</div>' +
+        '<h1>خلصت تمرين جملاتي</h1>' +
+        '<div class="muted">' + sess.items.length + ' جمل من كلامك انت · ' + (secsD < 60 ? 'أقل من دقيقة' : minsLabel(Math.round(secsD / 60))) + '</div>' +
+        '<div class="card" style="text-align:right;margin-top:14px"><div class="muted">التمرين ده مش بيحسب جلسة النهاردة. جلسة النهاردة لسه مستنياك في الرئيسية.</div></div>' +
+        '<button class="btn primary" id="homeBtn">تمام، ارجع للرئيسية</button></div>';
+      sess = null;
+      route = { name: 'done', arg: null };
+      save(); updateHeader();
+      document.getElementById('homeBtn').onclick = function () { go('home'); };
+      nav.classList.remove('hidden');
+      return;
+    }
     var secs = sess ? Math.round((Date.now() - sess.start) / 1000) : 0;
     var answers = sess ? sess.steps.length : 0;
     var okCount = 0;
@@ -1256,7 +1297,7 @@
 
   /* ---------- المكتبة ---------- */
   function viewLibrary() {
-    var html = '<h1>المكتبة</h1><div class="muted mb">' + (6 + ((S.custom || []).length ? 1 : 0)) + ' وحدات · ' + ITEMS.length + ' جملة</div>';
+    var html = '<h1>المكتبة</h1><div class="muted mb">' + ((window.UNITS || []).length + ((S.custom || []).length ? 1 : 0)) + ' وحدات · ' + ITEMS.length + ' جملة</div>';
     html += '<button class="btn primary mb" id="addBtn">+ ضيف جملة من رسالة عميل</button>';
     if ((S.custom || []).length) {
       var mine = S.custom.length;
@@ -1332,8 +1373,18 @@
       var ar = (document.getElementById('addAr').value || '').trim();
       if (en.length < 4 || ar.length < 2) { toast('اكتب الجملة ومعناها'); return; }
       var pick = function (id) { return ((document.getElementById(id) || {}).value || '').trim(); };
-      var near = [pick('nearEn1'), pick('nearEn2')].filter(function (x) { return x && x.toLowerCase() !== en.toLowerCase(); });
-      var nearAr = [pick('nearAr1'), pick('nearAr2')].filter(function (x) { return x && x !== ar; });
+      var dedupe = function (arr, target) {
+        var out = [];
+        arr.forEach(function (x) {
+          if (!x) return;
+          if (x.toLowerCase() === (target || '').toLowerCase()) return;
+          if (out.some(function (y) { return y.toLowerCase() === x.toLowerCase(); })) return;
+          out.push(x);
+        });
+        return out;
+      };
+      var near = dedupe([pick('nearEn1'), pick('nearEn2')], en);
+      var nearAr = dedupe([pick('nearAr1'), pick('nearAr2')], ar);
       S.custom = S.custom || [];
       if (edit) {
         edit.en = en; edit.ar = ar; edit.near = near.slice(0, 2); edit.nearAr = nearAr.slice(0, 2);
@@ -1344,7 +1395,7 @@
       S.custom.push({ id: Date.now().toString(36), en: en, ar: ar, near: near.slice(0, 2), nearAr: nearAr.slice(0, 2) });
       save();
       registerCustom();
-      toast('اتضافت · هتظهرلك في جلسة النهاردة');
+      toast('اتضافت · هتظهرلك في الجلسة الجاية');
       go('library');
     };
   }
@@ -1551,7 +1602,7 @@
       '<div class="row mt"><button class="btn small ghost" id="copyBtn">انسخ</button>' +
       '<button class="btn small" id="restoreBtn">استرجع من النص</button></div></div>';
 
-    html += '<div class="card"><div class="muted" style="font-size:12.5px">English كل يوم · نسخة 1 · ' + ITEMS.length + ' جملة و' + SCEN.length + ' موقف شغل</div></div>';
+    html += '<div class="card"><div class="muted" style="font-size:12.5px">English كل يوم · ' + APP_V + ' · ' + ITEMS.length + ' جملة و' + SCEN.length + ' موقف شغل</div></div>';
     view.innerHTML = '<div class="fade">' + html + '</div>';
 
     var rate = document.getElementById('rate');
