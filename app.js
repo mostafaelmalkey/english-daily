@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v28 · 2026-12-24';
+  var APP_V = 'v29 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -563,7 +563,7 @@
     if (!doneToday) {
       html += '<div class="card" style="background:linear-gradient(160deg,#16213c,#121a2e)">' +
         '<div class="row" style="justify-content:space-between">' +
-        '<div><div class="big">جلسة النهاردة</div><div class="muted">6 جمل · بريف عميل · موقف رد · 5 دقايق</div></div>' +
+        '<div><div class="big">' + (brandNew ? 'جلسة الجمل' : 'جلسة النهاردة') + '</div><div class="muted">' + (brandNew ? 'بعد الحروف: 6 جمل · بريف · موقف رد' : '6 جمل · بريف عميل · موقف رد · 5 دقايق') + '</div></div>' +
         '<div class="hico">' + ICO.phones + '</div></div>' +
         '<div class="mt2"><button class="btn primary" id="startBtn">يلا نبدأ</button></div>' +
         '<div class="mt"><button class="btn small ghost" id="quietBtn" style="width:100%">جلسة من غير كلام (مش هتكلم دلوقتي)</button></div>' +
@@ -580,12 +580,18 @@
     }
 
     var zTotal = zItems().length, zDone = zLearned();
+    var brandNew = !Object.keys(S.days || {}).length && zDone === 0;
     if (zTotal && zDone < zTotal) {
       html += '<div class="card" style="border-color:rgba(96,165,250,.45)"><div class="row" style="justify-content:space-between">' +
-        '<div><div style="font-weight:700">من الصفر</div>' +
-        '<div class="muted" style="font-size:12.5px">الحروف والأصوات · عرفت ' + zDone + ' من ' + zTotal + '</div></div>' +
+        '<div><div style="font-weight:700">' + (brandNew ? 'ابدأ من هنا' : 'من الصفر') + '</div>' +
+        '<div class="muted" style="font-size:12.5px">' + (brandNew ? 'لو الإنجليزي جديد عليك خالص، ابدأ بالحروف. مش محتاج تقرا إنجليزي.' : 'تراك منفصل عن جلسة الجمل · الحروف والأصوات') +
+        ' · عرفت ' + zDone + ' من ' + zTotal + '</div></div>' +
         '<button class="btn small primary" id="zeroBtn">ابدأ درس</button></div>' +
         '<div class="bar mt"><i style="width:' + Math.round(100 * zDone / zTotal) + '%"></i></div></div>';
+    }
+    var svH = streakView();
+    if (svH.freeze) {
+      html += '<div class="card" style="border-color:rgba(52,211,153,.45)"><div class="muted" style="font-size:12.5px">غبت يوم، والفريز شغال: الستريك (' + S.streak.n + ' يوم) لسه محفوظ. خلّص جلسة النهاردة وهيتخصم فريز، وفاضلك ' + (freezeLeft() - 1) + '.</div></div>';
     }
     var tmr = ITEMS.filter(function (it) { var x = S.items[it.key]; return x && x.seen > 0 && x.due === addDays(t, 1); }).length;
     if (doneToday && tmr > 0) {
@@ -762,7 +768,8 @@
 
   function listenCard(step) {
     var it = BYKEY[step.item];
-    var near = (it.near && it.near.length === 2) ? it.near : otherText(it, 'en', 2);
+    var near = (it.near && it.near.length === 2) ? it.near
+      : (it.near && it.near.length === 1 ? it.near.concat(otherText(it, 'en', 1)) : otherText(it, 'en', 2));
     var opts = shuffle([{ t: it.en, ok: 1 }].concat(near.map(function (n) { return { t: n, ok: 0 }; })));
     var authored = !!(it.near && it.near.length === 2);
     return '<div class="card center">' +
@@ -790,7 +797,8 @@
           '<div class="pill gold mt" style="font-size:12px">الصوت مش شغال على الجهاز ده، فالسؤال بقى معنى.</div>';
       }
       // swap the English options for Arabic meanings so the printed sentence is not the answer
-      var nearA = (it.nearAr && it.nearAr.length === 2) ? it.nearAr : otherText(it, 'ar', 2);
+      var nearA = (it.nearAr && it.nearAr.length === 2) ? it.nearAr
+      : (it.nearAr && it.nearAr.length === 1 ? it.nearAr.concat(otherText(it, 'ar', 1)) : otherText(it, 'ar', 2));
       var mopts = shuffle([{ t: it.ar, ok: 1 }].concat(nearA.map(function (n) { return { t: n, ok: 0 }; })));
       var wrap = document.getElementById('opts');
       if (wrap) {
@@ -991,7 +999,9 @@
       '<input id="prodInput" dir="ltr" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Type it in English" ' +
       'style="width:100%;padding:14px;border-radius:14px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:16px;font-family:inherit">' +
       '<div class="row mt"><button class="btn primary" id="checkProd" style="flex:1">تحقق</button>' +
-      '<button class="btn small ghost" id="revealProd">أظهر</button></div>' +
+      '<button class="btn small ghost" id="revealProd">أظهر</button>' +
+      (voices.length ? '<button class="btn small ghost" id="hearProd" aria-label="اسمع الجملة">' + ICO.say + '</button>' : '') + '</div>' +
+      '<div class="muted" id="heardNote" style="font-size:12px;margin-top:6px"></div>' +
       (SR && !(sess && sess.quiet) ? '<div class="center mt"><button class="btn small ghost" id="micProd" aria-label="قولها بالمايك">' + micSvg() + ' قولها بالمايك</button></div>' : '') +
       '<div id="fb"></div>';
   }
@@ -1013,9 +1023,21 @@
     function evaluate(text) {
       var r = compare(it.en, text);
       reveal();
-      gradeOnce(!!r.pass);
+      gradeOnce(!!r.pass && !heard);
+      if (heard && r.pass) {
+        var stp2 = st(it.key);
+        stp2.ivl = 1; stp2.due = addDays(today(), 1); save();
+      }
       showScore(r, text, it, 'typed');
     }
+    var heard = false;
+    var hb = document.getElementById('hearProd');
+    if (hb) hb.onclick = function () {
+      heard = true;
+      speak(it.en, null, { rate: 0.8 });
+      var n = document.getElementById('heardNote');
+      if (n) n.textContent = 'سمعت الجملة. لو كتبتها بعد ما سمعتها، هتتحسب مراجعة مش صح جديد.';
+    };
     function submit() {
       var v = (input.value || '').trim();
       if (!v) { toast('اكتب الجملة الأول، وبعدين دوس تحقق'); return; }
@@ -1036,7 +1058,12 @@
       }
     }
     document.getElementById('revealProd').onclick = function () {
-      gradeOnce(false);
+      // help, not an answer: the sentence comes back in review, but nothing is marked wrong
+      var stp = st(it.key);
+      stp.seen = Math.max(1, stp.seen || 1);
+      stp.ivl = 1;
+      stp.due = addDays(today(), 1);
+      save();
       revealWithNext();
       input.disabled = true;
       var cb = document.getElementById('checkProd'); if (cb) cb.disabled = true;
@@ -1667,6 +1694,10 @@
       var en = (document.getElementById('addEn').value || '').trim();
       var ar = (document.getElementById('addAr').value || '').trim();
       if (en.length < 4 || ar.length < 2) { toast('اكتب الجملة ومعناها'); return; }
+      if (!/[A-Za-z]/.test(en) || /[\u0600-\u06FF]/.test(en)) { toast('الجملة الإنجليزية تتكتب بحروف إنجليزي'); return; }
+      if (!/[\u0600-\u06FF]/.test(ar)) { toast('المعنى يتكتب بالمصري (حروف عربي)'); return; }
+      var dup = (S.custom || []).filter(function (x) { return !edit && x.en.toLowerCase().trim() === en.toLowerCase(); })[0];
+      if (dup) { toast('الجملة دي موجودة عندك بالفعل'); return; }
       var pick = function (id) { return ((document.getElementById(id) || {}).value || '').trim(); };
       var dedupe = function (arr, target) {
         var out = [];
@@ -1738,16 +1769,19 @@
     var list = S.custom || [];
     var html = '<button class="btn small ghost" id="backBtn" style="margin-bottom:12px">→ رجوع</button>' +
       '<h1>جملاتي</h1><div class="muted mb">' + list.length + ' جملة ضفتها انت</div>' +
-      (list.length ? '<button class="btn primary mb" id="minePractice">اتمرن على جملاتي (' + Math.min(4, list.length) + ')</button>' : '') +
+      '<div class="row" style="gap:8px;margin-bottom:12px">' +
+      (list.length ? '<button class="btn primary" id="minePractice" style="flex:1">اتمرن على جملاتي (' + Math.min(4, list.length) + ')</button>' : '') +
+      '<button class="btn" id="mineAdd" style="flex:0 0 auto">+ ضيف جملة</button></div>' +
       '<div class="card">';
-    if (!list.length) html += '<div class="muted">لسه مفيش. اضغط "+ ضيف جملة" في المكتبة.</div>';
+    if (!list.length) html += '<div class="muted">لسه مفيش. اضغط "+ ضيف جملة" فوق واكتب جملة من رسالة عميل.</div>';
     list.forEach(function (c) {
       var s = S.items['mine:' + c.id];
       var cls = !s || !s.seen ? 'new' : (mastered('mine:' + c.id) ? 'mastered' : 'learning');
       html += '<div class="itemrow" data-row="' + esc(c.id) + '" style="flex-wrap:wrap">' +
         '<div class="dot ' + cls + '"></div>' +
         '<div style="flex:1 1 100%;min-width:0"><div class="en" style="font-size:14.5px">' + esc(c.en) + '</div>' +
-        '<div class="muted" style="font-size:12px">' + esc(c.ar) + '</div></div>' +
+        '<div class="muted" style="font-size:12px">' + esc(c.ar) + '</div>' +
+        (((c.near && c.near.length) || (c.nearAr && c.nearAr.length)) ? '<div class="pill green" style="font-size:11px;margin-top:6px">فيه بدائل قريبة</div>' : '') + '</div>' +
         '<div class="row" style="gap:8px;margin-top:6px">' +
         '<button class="btn small ghost" data-say="' + esc(c.id) + '" aria-label="اسمع الجملة">' + ICO.say + ' اسمع</button>' +
         '<button class="btn small ghost" data-edit="' + esc(c.id) + '" aria-label="عدّل الجملة">✎ عدّل</button>' +
@@ -1756,6 +1790,8 @@
     html += '</div>';
     view.innerHTML = '<div class="fade">' + html + '</div>';
     document.getElementById('backBtn').onclick = function () { go('library'); };
+    var ma = document.getElementById('mineAdd');
+    if (ma) ma.onclick = function () { go('add'); };
     var mp = document.getElementById('minePractice');
     if (mp) mp.onclick = function () { startSession(Math.min(4, (S.custom || []).length), false, { only: 'mine' }); };
     Array.prototype.forEach.call(document.querySelectorAll('[data-edit]'), function (b) {
@@ -1833,7 +1869,7 @@
       '<div class="row" style="justify-content:space-between;margin-top:6px"><div class="muted">بتتعلمها</div><div>' + learningN + '</div></div>' +
       '<div class="row" style="justify-content:space-between;margin-top:6px"><div class="muted">لسه مفتوحتش</div><div>' + (ITEMS.length - seenN) + '</div></div></div>';
 
-    var weak = ITEMS.filter(function (i) { var s = S.items[i.key]; return s && s.wrong > 0 && (s.due <= t || s.ivl <= 2); })
+    var weak = ITEMS.filter(function (i) { var s = S.items[i.key]; return s && s.wrong > 0 && s.due <= t; })
       .sort(function (a, b) { return S.items[b.key].wrong - S.items[a.key].wrong; }).slice(0, 4);
     if (weak.length) {
       html += '<div class="card"><h2>محتاجة شغل</h2>';

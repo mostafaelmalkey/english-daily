@@ -1312,8 +1312,9 @@ window.SCENARIOS = [
    },
    {
     "t": "Subtitles cost extra, that's another twenty dollars.",
-    "tone": "pushy",
-    "why": "فلوس على طول قبل ما تفهم الطلب."
+    "ok": true,
+    "tone": "direct",
+    "why": "صريح ومباشر: قلت السعر بهدوء من غير ما تزعل العميل. الشغل الزيادة بيتحاسب."
    }
   ]
  },
@@ -1387,8 +1388,9 @@ window.SCENARIOS = [
    },
    {
     "t": "Drafts cost extra.",
-    "tone": "pushy",
-    "why": "العميل لسه بيسأل، والرد ده بيقفل الكلام."
+    "ok": true,
+    "tone": "direct",
+    "why": "صريح ومباشر: التعديلات والدرافت شغل، ومن حقك تحسبه. الأفضل تضيف سبب أو تقول السعر مرة واحدة."
    },
    {
     "t": "Sure, later.",
