@@ -222,6 +222,8 @@
       var prod = quiet ? 'produce' : (i % 2 === 1 ? 'speak' : 'produce');
       steps.push({ type: prod, item: it.key });
     });
+    var BR = window.BRIEFS || [];
+    if (BR.length) steps.push({ type: 'brief', brief: Math.floor(Math.random() * BR.length) });
     if (SCEN.length) steps.push({ type: 'scenario', scen: Math.floor(Math.random() * SCEN.length) });
     return { steps: steps, i: 0, right: 0, wrong: 0, start: Date.now(), requeued: {},
       items: picked.map(function (p) { return p.key; }) };
@@ -440,6 +442,7 @@
     else if (step.type === 'build') { view.innerHTML = '<div class="fade">' + head + buildCard(step) + '</div>'; bindBuild(step); }
     else if (step.type === 'speak') { view.innerHTML = '<div class="fade">' + head + speakCard(step) + '</div>'; bindSpeak(step); }
     else if (step.type === 'produce') { view.innerHTML = '<div class="fade">' + head + produceCard(step) + '</div>'; bindProduce(step); }
+    else if (step.type === 'brief') { view.innerHTML = '<div class="fade">' + head + briefCard(step) + '</div>'; bindBrief(step); }
 
     var q = document.getElementById('quitBtn');
     if (q) q.onclick = function () {
@@ -779,6 +782,53 @@
     nb.focus();
   }
 
+  function briefCard(step) {
+    var br = (window.BRIEFS || [])[step.brief];
+    var html = '<div class="card"><div class="muted mb">بريف من عميل: اقراه وحدد المطلوب</div>' +
+      '<div class="en" style="font-size:15px;line-height:1.7">' + esc(br.text) + '</div></div>';
+    br.qs.forEach(function (q, qi) {
+      html += '<div class="card tight" data-q="' + qi + '"><div style="font-weight:600;margin-bottom:8px">' + esc(q.q) + '</div>';
+      q.opts.forEach(function (o, oi) {
+        html += '<button class="opt" data-q="' + qi + '" data-i="' + oi + '" style="font-size:14px">' + esc(o) + '</button>';
+      });
+      html += '</div>';
+    });
+    html += '<div id="fb"></div>';
+    return html;
+  }
+
+  function bindBrief(step) {
+    var br = (window.BRIEFS || [])[step.brief];
+    var answers = {};
+    function done() { return Object.keys(answers).length === br.qs.length; }
+    function finish() {
+      var right = 0;
+      br.qs.forEach(function (q, i) { if (answers[i] === q.a) right++; });
+      if (sess) { sess.right += right; sess.wrong += (br.qs.length - right); }
+      var fb = document.getElementById('fb');
+      fb.innerHTML = '<div class="card"><div class="row"><div style="font-size:20px">' + (right === br.qs.length ? ICO.check : ICO.bulb) + '</div>' +
+        '<div style="font-weight:600">' + right + ' من ' + br.qs.length + ' صح</div></div>' +
+        '<div class="muted mt" style="font-size:12.5px">اللي بيقرا البريف صح بيسأل عن الحاجة الغايبة قبل ما يبدأ، مش بعد ما يخلص.</div>' +
+        '<button class="btn primary mt" id="nextBtn">كمّل</button></div>';
+      var n = document.getElementById('nextBtn');
+      n.onclick = function () { n.disabled = true; next(); };
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('#view .opt'), function (b) {
+      b.onclick = function () {
+        var qi = +b.getAttribute('data-q'), oi = +b.getAttribute('data-i');
+        if (answers[qi] !== undefined) return;
+        answers[qi] = oi;
+        var box = b.parentElement;
+        Array.prototype.forEach.call(box.querySelectorAll('.opt'), function (x) {
+          x.disabled = true;
+          if (+x.getAttribute('data-i') === br.qs[qi].a) x.classList.add('correct');
+          else if (x === b) x.classList.add('wrong');
+        });
+        if (done()) setTimeout(finish, 250);
+      };
+    });
+  }
+
   function scenarioCard(step) {
     var sc = SCEN[step.scen];
     var order = sc.opts.map(function (o, i) { return i; });
@@ -813,7 +863,15 @@
           (ok ? '' : '<div class="divider"></div><div class="muted" style="font-size:12.5px">الأفضل كان:</div>' +
             '<div class="en mt" style="font-size:15px">' + esc(right.t) + '</div>' +
             '<div class="muted">' + esc(right.why) + '</div>') +
+          '<div class="divider"></div>' +
+          '<div class="muted" style="font-size:12.5px">اكتب ردك انت بكلماتك:</div>' +
+          '<textarea id="replyBox" dir="ltr" placeholder="Type your reply in English" style="width:100%;height:80px;margin-top:6px;border-radius:12px;background:var(--card2);color:var(--text);border:1px solid var(--line);padding:10px;font-size:14px;font-family:inherit"></textarea>' +
+          '<div class="row mt"><button class="btn small ghost" id="modelBtn">شوف رد نموذجي</button></div>' +
+          '<div class="hidden" id="model" style="margin-top:8px"><div class="en" style="font-size:14px">' + esc(right.t) + '</div>' +
+          '<div class="muted" style="font-size:12px">' + esc(right.why) + '</div></div>' +
           '<div class="mt"><button class="btn primary" id="nextBtn">خلص الجلسة</button></div></div>';
+        var mb = document.getElementById('modelBtn');
+        if (mb) mb.onclick = function () { document.getElementById('model').classList.remove('hidden'); };
         var nb2 = document.getElementById('nextBtn');
         nb2.onclick = function () { nb2.disabled = true; next(); };
         if (sess) { if (ok) sess.right++; else sess.wrong++; }

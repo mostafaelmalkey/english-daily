@@ -387,3 +387,23 @@ window.SCENARIOS = [
       { t: "Cash only, today.", tone: "pushy", why: "شروط ضيقة من غير سبب." }
     ] }
 ];
+
+/* بريف عميل: اقرا وحدد المطلوب */
+window.BRIEFS = [
+  {
+    text: "Hi! We need a 45-second Reel for our new coffee brand. Vertical, with English subtitles, music from our library. We have 12 clips ready. Deadline is Sunday night, and we need one revision round included.",
+    qs: [
+      { q: "المطلوب إيه؟", opts: ["ريل ٤٥ ثانية", "فيديو ٥ دقايق", "صورة غلاف"], a: 0 },
+      { q: "الفورمات إيه؟", opts: ["أفقي 16:9", "عمودي 9:16", "مربع 1:1"], a: 1 },
+      { q: "الديدلاين إمتى؟", opts: ["الأحد بالليل", "الجمعة الصبح", "مفيش ديدلاين"], a: 0 }
+    ]
+  },
+  {
+    text: "We shot a wedding last week, about 3 hours of footage. We want a 3-minute highlight film, horizontal, with Arabic and English subtitles. Please use the song we sent. We need the first draft in 10 days, then two rounds of edits.",
+    qs: [
+      { q: "المطلوب إيه؟", opts: ["فيلم هايلايت ٣ دقايق", "ريل ٣٠ ثانية", "بودكاست"], a: 0 },
+      { q: "الفورمات إيه؟", opts: ["عمودي 9:16", "أفقي", "مربع"], a: 1 },
+      { q: "كام لفة تعديل؟", opts: ["لفتين", "لفة واحدة", "مفيش"], a: 1 }
+    ]
+  }
+];
