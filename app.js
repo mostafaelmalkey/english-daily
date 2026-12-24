@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v39 · 2026-12-24';
+  var APP_V = 'v40 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -16,7 +16,9 @@
     replies: [],
     byType: {},
     byTypeFirst: {},
-    zero: { items: {}, sessions: 0 },
+    zero: { items: {}, sessions: 0, lesson: 0 },
+    pay: { unlocked: false, code: '', at: '', first: '', uses: 0 },
+    free: { session: false },
     settings: { rate: 0.9, voice: '', autoPlay: true, installHintSeen: false }
   };
   var S = load();
@@ -42,8 +44,12 @@
     base.replies = s.replies || [];
     base.byType = s.byType || {};
     base.byTypeFirst = s.byTypeFirst || {};
-    base.zero = s.zero || { items: {}, sessions: 0 };
+    base.zero = s.zero || { items: {}, sessions: 0, lesson: 0 };
     if (!base.zero.items) base.zero.items = {};
+    if (typeof base.zero.lesson !== 'number') base.zero.lesson = 0;
+    base.pay = s.pay || { unlocked: false, code: '', at: '', first: '', uses: 0 };
+    if (typeof base.pay.unlocked !== 'boolean') base.pay.unlocked = false;
+    base.free = s.free || { session: false };
     base.seenIntro = !!s.seenIntro;
     return base;
   }
@@ -451,6 +457,22 @@
   function buildSession(opts) {
     opts = opts || {};
     var size = Math.max(2, Math.min(12, opts.size || 6));
+    if (!zUnlocked() && !opts.only && !opts.dueOnly && !opts.extra) {
+      // الجلسة المجانية: 6 جمل من أول وحدة + بريف واحد + موقف واحد، مرة واحدة بس
+      var u0 = (window.UNITS && window.UNITS[0]) ? window.UNITS[0].id : null;
+      var freeItems = ITEMS.filter(function (x) { return x.unit === u0; }).slice(0, 6);
+      var stepsF = [];
+      freeItems.forEach(function (it, i) {
+        stepsF.push({ type: (i % 2 === 0 ? 'listen' : 'meaning'), item: it.key });
+        stepsF.push({ type: (opts.quiet ? 'produce' : (i % 2 === 1 ? 'speak' : 'produce')), item: it.key });
+      });
+      if ((window.BRIEFS || []).length) stepsF.push({ type: 'brief', brief: 0 });
+      if (SCEN.length) stepsF.push({ type: 'scenario', scen: 0 });
+      return { steps: stepsF, i: 0, right: 0, wrong: 0, start: Date.now(), requeued: {}, quiet: !!opts.quiet,
+        freeSession: true, kind: 'normal',
+        tally: { answers: 0, ok: 0, first: { answers: 0, ok: 0 }, by: {} }, planned: stepsF.length,
+        items: freeItems.map(function (p) { return p.key; }) };
+    }
     var due = dueList(), nw = shuffle(newList().slice());
     if (opts.only === 'mine') {
       var mine = shuffle(ITEMS.filter(function (x) { return x.unit === 'mine'; }));
@@ -615,8 +637,8 @@
         '<div class="muted">وآخر حاجة موقف عميل تختار ترد عليه إزاي، وتكتب ردك بكلماتك.</div>' +
         '<button class="btn primary mt" id="introBtn">فهمت، يلا</button></div>';
     }
-    html += '<h1>' + hi + ' يا مصطفى</h1>';
-    html += '<div class="muted mb">' + humanDate(t) + ' · ' + (doneToday ? 'جلسة النهاردة خلصت' : 'لسه فاضل جلسة واحدة') + '</div>';
+    html += '<h1>' + hi + (S.settings && S.settings.name ? ' يا ' + esc(S.settings.name) : '') + '</h1>';
+    html += '<div class="muted mb">' + humanDate(t) + ' · ' + (doneToday ? 'جلسة النهاردة خلصت' : (Object.keys(S.days || {}).length ? 'لسه فاضل جلسة واحدة' : 'جاهز تبدأ؟')) + '</div>';
 
     var inflight = S.inflight && S.inflight.i > 0 && S.inflight.steps && S.inflight.i < S.inflight.steps.length ? S.inflight : null;
     if (inflight) {
@@ -647,6 +669,12 @@
         '<div class="muted" style="font-size:12.5px">' + esc(Lnext.sub || '') + '</div></div>' +
         '<button class="btn small primary" id="zeroBtn">كمّل</button></div>' +
         '<div class="bar mt"><i style="width:' + Math.round(100 * zDone / zTotal) + '%"></i></div></div>';
+    }
+    if (!zUnlocked() && S.free && S.free.session) {
+      sess = zeroBlock
+        ? '<div class="card"><div style="font-weight:700">الجلسة المجانية خلصت</div>' +
+          '<div class="muted" style="font-size:13px;margin-top:6px">الاشتراك بيفتح جلسة كل يوم، وكل جمل الشغل، والبريفات، ومواقف العملاء.</div></div>'
+        : paywallCard();
     }
     var zeroFirst = !!(zTotal && zLi < zLs.length);
     if (!doneToday) {
@@ -805,22 +833,22 @@
 
   /* ---------- الاشتراك والكود ---------- */
   var PAY_LINK = ''; // لينك الدفع (EasyKash) يتحط هنا لما ييجي
-  var CODE_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  function codeCheck(c4) {
-    var s = 0;
-    for (var i = 0; i < 4; i++) s += (CODE_ALPHA.indexOf(c4[i]) + 1) * (i + 2);
-    return CODE_ALPHA[s % CODE_ALPHA.length];
-  }
-  function normCode(raw) {
-    var c = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (c.indexOf('EN7') === 0) c = c.slice(3);
-    return c;
-  }
+  function normCode(raw) { return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
   function codeValid(raw) {
     var c = normCode(raw);
-    if (c.length !== 5) return false;
-    for (var i = 0; i < 5; i++) if (CODE_ALPHA.indexOf(c[i]) < 0) return false;
-    return codeCheck(c.slice(0, 4)) === c[4];
+    if (c.length < 10 || c.length > 16) return Promise.resolve(false);
+    if (!(window.crypto && window.crypto.subtle && window.TextEncoder)) return Promise.resolve(false);
+    var buf = new TextEncoder().encode('en7|' + c);
+    return window.crypto.subtle.digest('SHA-256', buf).then(function (d) {
+      var arr = Array.prototype.slice.call(new Uint8Array(d));
+      var hex = arr.map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+      return !!(window.CODE_HASHES && window.CODE_HASHES[hex.slice(0, 20)]);
+    }).catch(function () { return false; });
+  }
+  function unlockWith(raw) {
+    var c = normCode(raw);
+    S.pay = { unlocked: true, code: c, at: today(), first: today(), uses: 1 };
+    save();
   }
   function paywallCard() {
     return '<div class="card" style="border-color:rgba(251,191,36,.45)">' +
@@ -828,10 +856,15 @@
       '<div class="muted" style="font-size:13px;margin-top:6px">الدرس الجاي فيه آخر الحروف، والأصوات المركبة، وكلمات الشغل، وجمل تبعتها للعميل.</div>' +
       '<div class="mt" style="font-size:15.5px;line-height:1.9"><b style="font-size:27px;color:var(--gold)">149 ج.م</b> أول شهر، وبعدها <b>199 ج.م</b> في الشهر.</div>' +
       '<div class="muted" style="font-size:12.5px;margin-top:4px">أو <b style="color:var(--text)">1,990 ج.م</b> للسنة كلها، بتوفر <b style="color:var(--text)">398 ج.م</b> عن الدفع الشهري.</div>' +
-      '<button class="btn primary mt" id="payBtn">افتح باقي الدروس</button>' +
+      '<button class="btn primary mt" id="payBtn">عايز أشترك</button>' +
+      '<div class="hidden" id="waitRow">' +
+      '<div class="muted" style="font-size:12.5px;margin-top:8px">لينك الدفع لسه مش مفتوح. سيب رقمك أو إيميلك وهنبلغك أول ما يفتح، والسعر يتثبت لك.</div>' +
+      '<div class="row mt" style="gap:8px"><input id="waitIn" dir="ltr" autocomplete="off" placeholder="01xxxxxxxxx" style="flex:1;min-width:0;padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:16px;text-align:center">' +
+      '<button class="btn small primary" id="waitBtn">سجّل</button></div>' +
+      '<div class="muted" id="waitMsg" style="font-size:12px;margin-top:6px"></div></div>' +
       '<div class="divider"></div>' +
       '<div class="muted" style="font-size:12.5px">عندك كود تفعيل؟ اكتبه هنا:</div>' +
-      '<div class="row mt" style="gap:8px"><input id="codeIn" dir="ltr" autocomplete="off" placeholder="EN7-XXXXX" style="flex:1;min-width:0;padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:16px;text-align:center;letter-spacing:1px">' +
+      '<div class="row mt" style="gap:8px"><input id="codeIn" dir="ltr" autocomplete="off" placeholder="XXXX-XXXX-XXXX" style="flex:1;min-width:0;padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:16px;text-align:center;letter-spacing:1px">' +
       '<button class="btn small primary" id="codeBtn">تفعيل</button></div>' +
       '<div class="muted" id="codeMsg" style="font-size:12px;margin-top:6px"></div>' +
       '<div class="mt" style="font-size:12px"><a href="landing.html" style="color:var(--blue)">الأسعار والشروط وسياسة الاسترداد</a></div>' +
@@ -840,22 +873,41 @@
   function bindPaywall() {
     var pb = document.getElementById('payBtn');
     if (pb) pb.onclick = function () {
-      if (PAY_LINK) { try { window.open(PAY_LINK, '_blank'); } catch (e) { location.href = PAY_LINK; } }
-      else { toast('الدفع هيفتح قريب. كلمني على الواتساب وأنا أفعّلك بكود.'); }
+      if (PAY_LINK) { try { window.open(PAY_LINK, '_blank'); } catch (e) { location.href = PAY_LINK; } return; }
+      var w = document.getElementById('waitRow');
+      if (w) w.classList.remove('hidden');
+    };
+    var wb = document.getElementById('waitBtn');
+    if (wb) wb.onclick = function () {
+      var inp = document.getElementById('waitIn');
+      var msg = document.getElementById('waitMsg');
+      var v = (inp && inp.value || '').trim();
+      if (v.replace(/[^0-9]/g, '').length < 8 && v.indexOf('@') < 0) {
+        if (msg) msg.textContent = 'اكتب رقم موبايلك أو إيميلك.';
+        return;
+      }
+      S.wait = S.wait || [];
+      S.wait.unshift({ v: v, d: today() });
+      S.wait = S.wait.slice(0, 50);
+      save();
+      if (inp) inp.value = '';
+      if (msg) msg.textContent = 'اتسجل. هنكلمك أول ما الدفع يفتح.';
     };
     var cb = document.getElementById('codeBtn');
     if (cb) cb.onclick = function () {
       var inp = document.getElementById('codeIn');
       var msg = document.getElementById('codeMsg');
       var v = inp ? inp.value : '';
-      if (codeValid(v)) {
-        S.pay = { unlocked: true, code: normCode(v), at: today() };
-        save();
-        if (msg) msg.textContent = 'الكود اتقبل. باقي الدروس اتفتحت.';
-        setTimeout(function () { render(); }, 800);
-      } else if (msg) {
-        msg.textContent = 'الكود مش مظبوط. راجع الحروف والأرقام، أو كلمني.';
-      }
+      if (msg) msg.textContent = 'بنراجع الكود...';
+      codeValid(v).then(function (ok) {
+        if (ok) {
+          unlockWith(v);
+          toast('الكود اتقبل. الدروس اتفتحت.');
+          render();
+        } else if (msg) {
+          msg.textContent = 'الكود مش مظبوط. راجع الحروف والأرقام.';
+        }
+      });
     };
   }
 
@@ -1038,26 +1090,31 @@
     var it = BYKEY[step.item];
     var playBtn = document.getElementById('playBtn');
     var noVoices = !voices.length;
-    if (noVoices) {
+    var readingMode = noVoices;
+    function toReading(reason) {
+      readingMode = true;
       playBtn.style.display = 'none';
-      var sb = document.getElementById('slowBtn'); if (sb) sb.style.display = 'none';
+      var sb0 = document.getElementById('slowBtn'); if (sb0) sb0.style.display = 'none';
       var card0 = document.querySelector('#view .card');
       if (card0) {
         card0.innerHTML = '<div class="muted mb">اقرا الجملة واختار معناها</div>' +
           '<div class="en" style="font-size:19px;font-weight:700;direction:ltr;line-height:1.5">' + esc(it.en) + '</div>' +
-          '<div class="pill gold mt" style="font-size:12px">الصوت مش شغال على الجهاز ده، فالسؤال بقى معنى.</div>';
+          '<div class="pill gold mt" style="font-size:12px">' + esc(reason) + '</div>';
       }
-      // swap the English options for Arabic meanings so the printed sentence is not the answer
       var nearA = (it.nearAr && it.nearAr.length === 2) ? it.nearAr
-      : (it.nearAr && it.nearAr.length === 1 ? it.nearAr.concat(otherText(it, 'ar', 1)) : otherText(it, 'ar', 2));
+        : (it.nearAr && it.nearAr.length === 1 ? it.nearAr.concat(otherText(it, 'ar', 1)) : otherText(it, 'ar', 2));
       var mopts = shuffle([{ t: it.ar, ok: 1 }].concat(nearA.map(function (n) { return { t: n, ok: 0 }; })));
-      var wrap = document.getElementById('opts');
-      if (wrap) {
-        wrap.innerHTML = mopts.map(function (o) {
-          return '<button class="opt" data-ok="' + o.ok + '">' + esc(o.t) + '</button>';
-        }).join('');
-      }
+      var btns = document.querySelectorAll('#opts .opt');
+      mopts.forEach(function (o, i) {
+        var b = btns[i];
+        if (!b) return;
+        b.textContent = o.t;
+        b.setAttribute('data-ok', o.ok);
+        b.className = 'opt';
+        b.disabled = false;
+      });
     }
+    if (noVoices) toReading('الصوت مش شغال على الجهاز ده، فالسؤال بقى معنى.');
     var started = false, played = false;
     var myCard = document.querySelector('#view .card');
     function warn(msg) {
@@ -1075,13 +1132,13 @@
       if (noVoices) return;
       started = false;
       clearWarn();
-      var t = setTimeout(function () { if (!started) warn('مش سامع حاجة؟ الصوت مقفول (سايلنت) أو مش شغال. جرّب تسمع تاني.'); }, 2600);
+      var t = setTimeout(function () { if (!started) { toReading('الصوت مش شغال على الجهاز ده (سايلنت أو مفيش صوت). الجملة مكتوبة تحت.'); } }, 2600);
       speak(it.en, function () { played = true; if (playBtn) playBtn.innerHTML = ICO.say + ' اسمع تاني'; }, {
         rate: rate,
         onStart: function () { started = true; clearTimeout(t); clearWarn(); if (playBtn) playBtn.innerHTML = ICO.say + ' اسمع تاني'; },
         onError: function (err) {
           clearTimeout(t);
-          warn('الصوت مش شغال على الجهاز ده (' + (err === 'not-allowed' ? 'المتصفح مانع الصوت' : err === 'no-tts' ? 'مفيش أصوات' : 'خطأ في التشغيل') + '). جرّب تسمع تاني.');
+          toReading('الصوت مش شغال على الجهاز ده (' + (err === 'not-allowed' ? 'المتصفح مانع الصوت' : err === 'no-tts' ? 'مفيش أصوات' : 'خطأ في التشغيل') + '). الجملة مكتوبة تحت، اختار معناها.');
         }
       });
     }
@@ -1099,7 +1156,7 @@
           if (x.getAttribute('data-ok') === '1') x.classList.add('correct');
           else if (x === b) x.classList.add('wrong');
         });
-        grade(it.key, ok, noVoices ? 'reading' : 'listen');
+        grade(it.key, ok, readingMode ? 'reading' : 'listen');
         var fb = document.getElementById('fb');
         var t = words(it.en);
         var chips = t.map(function (w, i) {
@@ -2089,6 +2146,7 @@
       okCount = sess.right;
     }
     var prev = S.days[t] || { items: 0, answers: 0, ok: 0, secs: 0 };
+    if (sess && sess.freeSession) S.free.session = true;
     var newItems = (sess && sess.items) ? sess.items.length : 6;
     var gradedN = 0, gradedOk = 0;
     if (sess && sess.tally) { gradedN = sess.tally.answers; gradedOk = sess.tally.ok; }
@@ -2641,11 +2699,14 @@
   (function codeFromUrl() {
     try {
       var m = (location.search || '').match(/[?&]code=([^&]+)/);
-      if (m && !zUnlocked() && codeValid(decodeURIComponent(m[1]))) {
-        S.pay = { unlocked: true, code: normCode(decodeURIComponent(m[1])), at: today() };
-        save();
-        setTimeout(function () { toast('الاشتراك اتفعّل. أهلاً بيك.'); }, 600);
-      }
+      if (!m || zUnlocked()) return;
+      var c = decodeURIComponent(m[1]);
+      codeValid(c).then(function (ok) {
+        if (!ok) return;
+        unlockWith(c);
+        toast('الاشتراك اتفعّل. أهلاً بيك.');
+        render();
+      });
     } catch (e) {}
   })();
   render();

@@ -1,6 +1,6 @@
-const CACHE = 'en7-v39';
+const CACHE = 'en7-v40';
 const SHELL = './index.html';
-const ASSETS = ['./index.html', './app.js', './content.js', './zero.js', './landing.html', './pricing.html', './terms.html', './refunds.html', './privacy.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
+const ASSETS = ['./index.html', './app.js', './content.js', './codes.js', './zero.js', './landing.html', './pricing.html', './terms.html', './refunds.html', './privacy.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(ASSETS.map(u =>
