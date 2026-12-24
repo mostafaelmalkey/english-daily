@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v26 · 2026-12-24';
+  var APP_V = 'v27 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -784,7 +784,11 @@
       playBtn.style.display = 'none';
       var sb = document.getElementById('slowBtn'); if (sb) sb.style.display = 'none';
       var card0 = document.querySelector('#view .card');
-      if (card0) card0.innerHTML += '<div class="pill gold mt" style="font-size:12px">الصوت مش شغال على الجهاز ده، فالسؤال بقى معنى: اقرا الجملة واختار معناها.</div>';
+      if (card0) {
+        card0.innerHTML = '<div class="muted mb">اقرا الجملة واختار معناها</div>' +
+          '<div class="en" style="font-size:19px;font-weight:700;direction:ltr;line-height:1.5">' + esc(it.en) + '</div>' +
+          '<div class="pill gold mt" style="font-size:12px">الصوت مش شغال على الجهاز ده، فالسؤال بقى معنى.</div>';
+      }
       // swap the English options for Arabic meanings so the printed sentence is not the answer
       var nearA = (it.nearAr && it.nearAr.length === 2) ? it.nearAr : otherText(it, 'ar', 2);
       var mopts = shuffle([{ t: it.ar, ok: 1 }].concat(nearA.map(function (n) { return { t: n, ok: 0 }; })));
@@ -811,13 +815,13 @@
       if (noVoices) return;
       started = false;
       clearWarn();
-      var t = setTimeout(function () { if (!started) warn('مش سامع حاجة؟ الصوت مقفول (سايلنت) أو الصوت مش شغال. الجملة الصح مكتوبة في الاختيارات.'); }, 2600);
+      var t = setTimeout(function () { if (!started) warn('مش سامع حاجة؟ الصوت مقفول (سايلنت) أو مش شغال. جرّب تسمع تاني.'); }, 2600);
       speak(it.en, function () { played = true; if (playBtn) playBtn.innerHTML = ICO.say + ' اسمع تاني'; }, {
         rate: rate,
         onStart: function () { started = true; clearTimeout(t); clearWarn(); if (playBtn) playBtn.innerHTML = ICO.say + ' اسمع تاني'; },
         onError: function (err) {
           clearTimeout(t);
-          warn('الصوت مش شغال على الجهاز ده (' + (err === 'not-allowed' ? 'المتصفح مانع الصوت' : err === 'no-tts' ? 'مفيش أصوات' : 'خطأ في التشغيل') + '). الجملة الصح مكتوبة في الاختيارات.');
+          warn('الصوت مش شغال على الجهاز ده (' + (err === 'not-allowed' ? 'المتصفح مانع الصوت' : err === 'no-tts' ? 'مفيش أصوات' : 'خطأ في التشغيل') + '). جرّب تسمع تاني.');
         }
       });
     }
@@ -856,6 +860,7 @@
             '<button class="btn small ghost" id="replayRight">اسمع الصح</button></div>') +
           '<button class="btn primary mt" id="nextBtn">كمّل</button></div>';
         document.getElementById('nextBtn').onclick = next;
+        try { fb.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
         var rp = document.getElementById('replayPick');
         if (rp) rp.onclick = function () { speak(picked, function () { speak(it.en); }); };
         var rr = document.getElementById('replayRight');

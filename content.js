@@ -23,7 +23,7 @@ window.UNITS = [
     "ar": "التايم لاين مش متزامن مع الصوت.",
     "tip": "out of sync = مش متزامن",
     "near": [
-     "The timeline is out of sink with the audio.",
+     "The timeline is out of step with the audio.",
      "The timeline is in sync with the audio."
     ],
     "nearAr": [
@@ -35,7 +35,7 @@ window.UNITS = [
     "en": "Can you send me the project file?",
     "ar": "تقدر تبعتلي ملف المشروع؟",
     "near": [
-     "Can you send me the project fire?",
+     "Can you send me the project photos?",
      "Can you send me the project folder?"
     ],
     "nearAr": [
@@ -85,7 +85,7 @@ window.UNITS = [
     "en": "I need a clean version without the logo.",
     "ar": "محتاج نسخة نضيفة من غير اللوجو.",
     "near": [
-     "I need a clean version without the low go.",
+     "I need a clean version without the music.",
      "I need a clean version with the logo."
     ],
     "nearAr": [
@@ -136,7 +136,7 @@ window.UNITS = [
     "ar": "محتاجين b-roll للجزء ده.",
     "tip": "b-roll = لقطات مساعدة بين الكلام",
     "near": [
-     "We need be-roll for this part.",
+     "We need b-roll for this part too.",
      "We need b-roll for the next part."
     ],
     "nearAr": [
@@ -747,7 +747,7 @@ window.UNITS = [
     "en": "Could you speak more slowly?",
     "ar": "ممكن تتكلم أبطأ؟",
     "near": [
-     "Could you speak more lowly?",
+     "Could you speak more quietly?",
      "Could you speak more louder?"
     ],
     "nearAr": [
@@ -877,7 +877,7 @@ window.UNITS = [
     "tip": "V: السن تحت الشفة، W: الشفتين",
     "near": [
      "Wery well, thank you.",
-     "Very well, tank you."
+     "Very well, thanks a lot."
     ],
     "nearAr": [
      "كويس جدًا، شكرًا ليك.",
@@ -889,7 +889,7 @@ window.UNITS = [
     "ar": "أظن دي النسخة التالتة.",
     "tip": "th: اللسان بين السنان",
     "near": [
-     "I sink this is the sird version.",
+     "I think this is the first version.",
      "I think this is the thirty version."
     ],
     "nearAr": [
@@ -952,7 +952,7 @@ window.UNITS = [
     "en": "She sells seashells by the seashore.",
     "ar": "جملة تدريب على s و sh.",
     "near": [
-     "She sells sea shells by the sea shore.",
+     "She sells shells by the seashore.",
      "She sells seashells on the seashore."
     ],
     "nearAr": [
@@ -1018,7 +1018,7 @@ window.UNITS = [
     "tip": "let me = lemme",
     "near": [
      "Let me now.",
-     "Let we know."
+     "Let us know soon."
     ],
     "nearAr": [
      "مش هقولك.",
@@ -1073,7 +1073,7 @@ window.UNITS = [
     "en": "I can start this week.",
     "ar": "أقدر أبدأ الأسبوع ده.",
     "near": [
-     "I can start this weak.",
+     "I can start this weekend.",
      "I can start next week."
     ],
     "nearAr": [
