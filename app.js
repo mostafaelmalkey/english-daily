@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v37 · 2026-12-24';
+  var APP_V = 'v39 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -625,8 +625,32 @@
         '<div class="muted" style="font-size:12.5px">وقفت عند ' + inflight.i + ' من ' + inflight.steps.length + '</div></div>' +
         '<button class="btn small primary" id="resumeBtn">كمّل</button></div></div>';
     }
+    var sess = '';
+    var zeroBlock = '';
+    var zTotal = zItems().length, zDone = zLearned();
+    var brandNew = !Object.keys(S.days || {}).length && zDone === 0;
+    var zLi = zLessonIdx(), zFree = zFreeN(), zLs = window.ZLESSONS || [];
+    if (zTotal && zLi < zFree) {
+      var Lnow = zLs[zLi] || {};
+      zeroBlock += '<div class="card" style="border-color:rgba(96,165,250,.45)"><div class="row" style="justify-content:space-between">' +
+        '<div><div style="font-weight:700">' + (brandNew ? 'ابدأ من هنا' : 'من الصفر') + ' · الدرس ' + (zLi + 1) + ' من ' + zFree + '</div>' +
+        '<div class="muted" style="font-size:12.5px">' + esc(Lnow.sub || '') + '</div></div>' +
+        '<button class="btn small primary" id="zeroBtn">ابدأ الدرس</button></div>' +
+        '<div class="bar mt"><i style="width:' + Math.round(100 * zDone / zTotal) + '%"></i></div>' +
+        '<div class="muted" style="font-size:11.5px;margin-top:6px">' + zFree + ' دروس مجانية كاملة · بعدها اشتراك</div></div>';
+    } else if (zTotal && !zUnlocked()) {
+      zeroBlock += paywallCard();
+    } else if (zTotal && zLi < zLs.length) {
+      var Lnext = zLs[zLi] || {};
+      zeroBlock += '<div class="card" style="border-color:rgba(96,165,250,.45)"><div class="row" style="justify-content:space-between">' +
+        '<div><div style="font-weight:700">من الصفر · الدرس ' + (zLi + 1) + ' من ' + zLs.length + '</div>' +
+        '<div class="muted" style="font-size:12.5px">' + esc(Lnext.sub || '') + '</div></div>' +
+        '<button class="btn small primary" id="zeroBtn">كمّل</button></div>' +
+        '<div class="bar mt"><i style="width:' + Math.round(100 * zDone / zTotal) + '%"></i></div></div>';
+    }
+    var zeroFirst = !!(zTotal && zLi < zLs.length);
     if (!doneToday) {
-      html += '<div class="card" style="background:linear-gradient(160deg,#16213c,#121a2e)">' +
+      sess += '<div class="card" style="background:linear-gradient(160deg,#16213c,#121a2e)">' +
         '<div class="row" style="justify-content:space-between">' +
         '<div><div class="big">' + (brandNew ? 'جلسة الجمل' : 'جلسة النهاردة') + '</div><div class="muted">' + (brandNew ? 'بعد الحروف: 6 جمل · بريف · موقف رد' : '6 جمل · بريف عميل · موقف رد · 5 دقايق') + '</div></div>' +
         '<div class="hico">' + ICO.phones + '</div></div>' +
@@ -636,7 +660,7 @@
         '</div>';
     } else {
       var d = S.days[t];
-      html += '<div class="card center">' +
+      sess += '<div class="card center">' +
         '<div class="hico">' + ICO.check + '</div>' +
         '<div class="big">خلصت النهاردة</div>' +
         '<div class="muted">' + ((d.keys && d.keys.length) || d.items || 6) + ' جمل · ' + (d.answers || 12) + ' سؤال · ' + Math.round(((d.firstOk != null ? d.firstOk : d.ok) || 0) * 100 / Math.max(1, (d.firstN || d.answers) || 1)) + '٪ من أول محاولة</div>' +
@@ -644,27 +668,8 @@
         '</div>';
     }
 
-    var zTotal = zItems().length, zDone = zLearned();
-    var brandNew = !Object.keys(S.days || {}).length && zDone === 0;
-    var zLi = zLessonIdx(), zFree = zFreeN(), zLs = window.ZLESSONS || [];
-    if (zTotal && zLi < zFree) {
-      var Lnow = zLs[zLi] || {};
-      html += '<div class="card" style="border-color:rgba(96,165,250,.45)"><div class="row" style="justify-content:space-between">' +
-        '<div><div style="font-weight:700">' + (brandNew ? 'ابدأ من هنا' : 'من الصفر') + ' · الدرس ' + (zLi + 1) + ' من ' + zFree + '</div>' +
-        '<div class="muted" style="font-size:12.5px">' + esc(Lnow.sub || '') + '</div></div>' +
-        '<button class="btn small primary" id="zeroBtn">ابدأ الدرس</button></div>' +
-        '<div class="bar mt"><i style="width:' + Math.round(100 * zDone / zTotal) + '%"></i></div>' +
-        '<div class="muted" style="font-size:11.5px;margin-top:6px">' + zFree + ' دروس مجانية كاملة · بعدها اشتراك</div></div>';
-    } else if (zTotal && !zUnlocked()) {
-      html += paywallCard();
-    } else if (zTotal && zLi < zLs.length) {
-      var Lnext = zLs[zLi] || {};
-      html += '<div class="card" style="border-color:rgba(96,165,250,.45)"><div class="row" style="justify-content:space-between">' +
-        '<div><div style="font-weight:700">من الصفر · الدرس ' + (zLi + 1) + ' من ' + zLs.length + '</div>' +
-        '<div class="muted" style="font-size:12.5px">' + esc(Lnext.sub || '') + '</div></div>' +
-        '<button class="btn small primary" id="zeroBtn">كمّل</button></div>' +
-        '<div class="bar mt"><i style="width:' + Math.round(100 * zDone / zTotal) + '%"></i></div></div>';
-    }
+    html += zeroFirst ? (zeroBlock + sess) : (sess + zeroBlock);
+
     var svH = streakView();
     if (svH.freeze) {
       html += '<div class="card" style="border-color:rgba(52,211,153,.45)"><div class="muted" style="font-size:12.5px">غبت يوم، والفريز شغال: الستريك (' + S.streak.n + ' يوم) لسه محفوظ. خلّص جلسة النهاردة وهيتخصم فريز، وفاضلك ' + (freezeLeft() - 1) + '.</div></div>';
@@ -821,9 +826,8 @@
     return '<div class="card" style="border-color:rgba(251,191,36,.45)">' +
       '<div style="font-weight:800;font-size:17px">خلصت التلات دروس المجانية</div>' +
       '<div class="muted" style="font-size:13px;margin-top:6px">الدرس الجاي فيه آخر الحروف، والأصوات المركبة، وكلمات الشغل، وجمل تبعتها للعميل.</div>' +
-      '<div class="row mt" style="align-items:flex-end;gap:10px"><div style="font-size:28px;font-weight:800;color:var(--gold)">149 ج.م</div>' +
-      '<div class="muted" style="font-size:12.5px">أول دفعة · بعدها 199 ج.م في الشهر</div></div>' +
-      '<div class="muted" style="font-size:12px;margin-top:4px">أو 1,990 ج.م للسنة كلها (توفير شهرين).</div>' +
+      '<div class="mt" style="font-size:15.5px;line-height:1.9"><b style="font-size:27px;color:var(--gold)">149 ج.م</b> أول شهر، وبعدها <b>199 ج.م</b> في الشهر.</div>' +
+      '<div class="muted" style="font-size:12.5px;margin-top:4px">أو <b style="color:var(--text)">1,990 ج.م</b> للسنة كلها، بتوفر <b style="color:var(--text)">398 ج.م</b> عن الدفع الشهري.</div>' +
       '<button class="btn primary mt" id="payBtn">افتح باقي الدروس</button>' +
       '<div class="divider"></div>' +
       '<div class="muted" style="font-size:12.5px">عندك كود تفعيل؟ اكتبه هنا:</div>' +
@@ -2520,6 +2524,7 @@
     var payHTML = '';
     if (zUnlocked()) {
       payHTML = '<div class="card"><h2>اشتراكك</h2><div class="muted" style="font-size:13px">مفتوح بكود: <span class="en" dir="ltr" style="font-weight:700">EN7-' + esc((S.pay && S.pay.code) || '') + '</span></div>' +
+        '<div class="muted" style="font-size:12px;margin-top:6px">اتفعّل في ' + esc((S.pay && (S.pay.first || S.pay.at)) || '') + ' · اتفتح بيه التطبيق ' + ((S.pay && S.pay.uses) || 1) + ' مرة على الجهاز ده.</div>' +
         '<div class="muted" style="font-size:12px;margin-top:6px">لو محتاج تجدد أو عندك مشكلة، ابعت الكود ده.</div>' +
         '<div class="mt" style="font-size:13px"><a href="landing.html" style="color:var(--blue)">الأسعار والشروط والاسترداد</a></div></div>';
     } else {
@@ -2626,6 +2631,13 @@
     }
   }, { once: true });
 
+  (function codeTrail() {
+    if (S.pay && S.pay.unlocked) {
+      S.pay.uses = (S.pay.uses || 0) + 1;
+      if (!S.pay.first) S.pay.first = S.pay.at || today();
+      save();
+    }
+  })();
   (function codeFromUrl() {
     try {
       var m = (location.search || '').match(/[?&]code=([^&]+)/);
