@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v42 · 2026-12-24';
+  var APP_V = 'v43 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -406,7 +406,7 @@
     return Math.max(0, Math.min(i, zLessonN()));
   }
   function zUnlocked() { return !!(S.pay && S.pay.unlocked); }
-  function zCanOpen(i) { return i < zFreeN() || zUnlocked(); }
+  function zCanOpen(i) { return true; }  /* من الصفر كله مجاني */
   function buildZeroSession(lessonIdx) {
     var li = (lessonIdx == null) ? zLessonIdx() : lessonIdx;
     var l = (window.ZLESSONS || [])[li];
@@ -445,7 +445,7 @@
   }
   function startZero(lessonIdx) {
     var li = (lessonIdx == null) ? zLessonIdx() : lessonIdx;
-    if (!zCanOpen(li)) { toast('الدرس ده بيتفتح بالاشتراك. التلات دروس الأولانيين مجانيين.'); go('home'); return; }
+    
     var unfinished = S.inflight && S.inflight.i > 0 && S.inflight.steps && S.inflight.i < S.inflight.steps.length;
     if (unfinished && !confirm('عندك جلسة ناقصة. تبدأ الدرس ده وتضيع اللي وقفت عنده؟')) return;
     S.seenIntro = true;
@@ -659,7 +659,7 @@
         '<div class="muted" style="font-size:12.5px">' + esc(Lnow.sub || '') + '</div></div>' +
         '<button class="btn small primary" id="zeroBtn">ابدأ الدرس</button></div>' +
         '<div class="bar mt"><i style="width:' + Math.round(100 * zDone / zTotal) + '%"></i></div>' +
-        '<div class="muted" style="font-size:11.5px;margin-top:6px">' + zFree + ' دروس مجانية كاملة · بعدها اشتراك</div></div>';
+        '<div class="muted" style="font-size:11.5px;margin-top:6px">من الصفر كله مجاني · ' + zLs.length + ' دروس</div></div>';
     } else if (zTotal && !zUnlocked()) {
       zeroBlock += paywallCard();
     } else if (zTotal && zLi < zLs.length) {
@@ -2100,7 +2100,7 @@
         '<div class="stat mt2"><div><div class="n">' + learnedZ + '</div><div class="l">حرف وكلمة عرفتهم</div></div>' +
         '<div><div class="n">' + totalZ + '</div><div class="l">إجمالي الحروف والكلمات</div></div></div>' +
         '<div class="card" style="text-align:right"><div class="muted">الدرس ده اتحسب في يومك وفي الستريك، وجلسة الجمل لسه مستنياك لوحدها.</div></div>' +
-        (lessonJust != null && lessonJust + 1 >= zFreeN() && !zUnlocked()
+        (lessonJust != null && lessonJust + 1 >= zLs.length && !zUnlocked()
           ? '<div style="text-align:right">' + paywallCard() + '</div>'
           : '<button class="btn primary" id="homeBtn">تمام، ارجع للرئيسية</button>') + '</div>';
       sess = null; route = { name: 'done', arg: null };
@@ -2395,7 +2395,7 @@
     var zLs = window.ZLESSONS || [];
     var li = zLessonIdx(), free = zFreeN();
     var html = '<button class="btn small ghost" id="backBtn" style="margin-bottom:12px">→ رجوع</button>' +
-      '<h1>من الصفر</h1><div class="muted mb">كل حرف بتسمعه، وتشوف صورته، وتختار شكله. مفيش إنجليزي مطلوب منك تقراها عشان تكمل. ' + free + ' دروس مجانية كاملة.</div>';
+      '<h1>من الصفر</h1><div class="muted mb">كل حرف بتسمعه، وتشوف صورته، وتختار شكله. مفيش إنجليزي مطلوب منك تقراها عشان تكمل. كله مجاني.</div>';
     zLs.forEach(function (L, i) {
       var keys = zLessonKeys(L);
       var done = keys.filter(function (k) { var x = S.zero.items[k]; return x && x.correct >= 1; }).length;
@@ -2597,7 +2597,7 @@
         '<div class="muted" style="font-size:12px;margin-top:6px">لو محتاج تجدد أو عندك مشكلة، ابعت الكود ده.</div>' +
         '<div class="mt" style="font-size:13px"><a href="landing.html" style="color:var(--blue)">الأسعار والشروط والاسترداد</a></div></div>';
     } else {
-      payHTML = '<div class="card"><h2>الاشتراك</h2><div class="muted" style="font-size:13px">التلات دروس الأولانيين مجانيين. بعدهم 199 ج.م في الشهر (149 ج.م أول دفعة).</div>' +
+      payHTML = '<div class="card"><h2>الاشتراك</h2><div class="muted" style="font-size:13px">من الصفر كله مجاني، ومعاه جلسة جمل كاملة. الاشتراك بيفتح جمل الشغل والبريفات ومواقف العملاء: 199 ج.م في الشهر (149 ج.م أول دفعة).</div>' +
         '<div class="mt" style="font-size:13px"><a href="landing.html" style="color:var(--blue)">الأسعار والشروط والاسترداد</a></div></div>';
     }
     var html = '<h1>الإعدادات</h1>';
