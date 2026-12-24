@@ -199,6 +199,7 @@
   function grade(key, ok) {
     var s = st(key);
     s.seen++; S.totals.answers++;
+    if (sess) { if (ok) sess.right++; else sess.wrong++; }
     if (ok) {
       S.totals.correct++; s.correct++;
       s.ivl = s.ivl ? Math.min(s.ivl * 2, 30) : 1;
@@ -604,7 +605,7 @@
     var answers = sess ? sess.steps.length : 0;
     var okCount = 0;
     if (sess) {
-      okCount = sess.steps.filter(function (s, i) { return i < sess.i; }).length ? sess.right : 0;
+      okCount = sess.right;
     }
     var prev = S.days[t] || { items: 0, answers: 0, ok: 0, secs: 0 };
     var newItems = sess ? sess.items.length : 6;
