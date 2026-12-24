@@ -285,6 +285,7 @@
     var s = st(key);
     if (sess) {
       if (!sess.results) { sess.results = {}; sess.base = {}; }
+      if (!sess.requeued) sess.requeued = {};
       if (!(key in sess.base)) sess.base[key] = { ivl: s.ivl || 0 };
       if (!(key in sess.results)) { S.totals.answers++; if (ok) S.totals.correct++; }
       sess.results[key] = ok;
@@ -481,6 +482,8 @@
     if (!S.inflight || !S.inflight.steps || !S.inflight.steps.length) { delete S.inflight; save(); go('home'); return; }
     if (!S.inflight.results) S.inflight.results = {};
     if (!S.inflight.base) S.inflight.base = {};
+    if (!S.inflight.requeued) S.inflight.requeued = {};
+    if (!S.inflight.steps) S.inflight.steps = [];
     if (typeof S.inflight.i !== 'number' || S.inflight.i < 0) S.inflight.i = 0;
     sess = S.inflight;
     go('session');
