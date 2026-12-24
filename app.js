@@ -75,7 +75,7 @@
     return S.items[key];
   }
   function mastered(key) { var s = S.items[key]; return !!(s && s.correct >= 3); }
-  function learned(key) { var s = S.items[key]; return !!(s && s.correct > 0); }
+  function learned(key) { var s = S.items[key]; return !!(s && s.cdays && s.cdays.length >= 2); }
 
   /* ================= الصوت ================= */
   var voices = [], ttsOk = ('speechSynthesis' in window);
@@ -219,10 +219,12 @@
     var quiet = !!opts.quiet;
     picked.forEach(function (it, i) {
       steps.push({ type: (i % 2 === 0 ? 'listen' : 'meaning'), item: it.key });
-      steps.push({ type: quiet ? 'build' : (i % 2 === 1 ? 'speak' : 'build'), item: it.key });
+      var prod = quiet ? 'produce' : (i % 2 === 1 ? 'speak' : 'produce');
+      steps.push({ type: prod, item: it.key });
     });
     if (SCEN.length) steps.push({ type: 'scenario', scen: Math.floor(Math.random() * SCEN.length) });
-    return { steps: steps, i: 0, right: 0, wrong: 0, start: Date.now(), items: picked.map(function (p) { return p.key; }) };
+    return { steps: steps, i: 0, right: 0, wrong: 0, start: Date.now(), requeued: {},
+      items: picked.map(function (p) { return p.key; }) };
   }
 
   /* ================= التقييم ================= */
@@ -240,6 +242,10 @@
       if (!(key in sess.results)) { S.totals.answers++; if (ok) S.totals.correct++; }
       sess.results[key] = ok;
       if (ok) sess.right++; else sess.wrong++;
+      if (!ok && sess.steps && !sess.requeued[key]) {
+        sess.requeued[key] = 1;
+        sess.steps.push({ type: 'produce', item: key });
+      }
       save();
       return;
     }
@@ -409,6 +415,7 @@
     else if (step.type === 'meaning') { view.innerHTML = '<div class="fade">' + head + meaningCard(step) + '</div>'; bindMeaning(step); }
     else if (step.type === 'build') { view.innerHTML = '<div class="fade">' + head + buildCard(step) + '</div>'; bindBuild(step); }
     else if (step.type === 'speak') { view.innerHTML = '<div class="fade">' + head + speakCard(step) + '</div>'; bindSpeak(step); }
+    else if (step.type === 'produce') { view.innerHTML = '<div class="fade">' + head + produceCard(step) + '</div>'; bindProduce(step); }
 
     var q = document.getElementById('quitBtn');
     if (q) q.onclick = function () {
@@ -550,6 +557,59 @@
       };
     });
     redraw();
+  }
+
+  function produceCard(step) {
+    var it = BYKEY[step.item];
+    return '<div class="card">' +
+      '<div class="muted mb">اكتبها بالإنجليزي من غير ما تشوفها</div>' +
+      '<div class="big" style="font-size:19px">' + esc(it.ar) + '</div>' +
+      '<div class="hidden" id="reveal"><div class="en big mt">' + esc(it.en) + '</div>' +
+      (it.tip ? '<div class="pill green mt">' + esc(it.tip) + '</div>' : '') + '</div></div>' +
+      '<input id="prodInput" dir="ltr" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Type it in English" ' +
+      'style="width:100%;padding:14px;border-radius:14px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:16px;font-family:inherit">' +
+      '<div class="row mt"><button class="btn primary" id="checkProd" style="flex:1">تحقق</button>' +
+      '<button class="btn small ghost" id="revealProd">أظهر</button></div>' +
+      (SR ? '<div class="center mt"><button class="btn small ghost" id="micProd">' + micSvg() + ' قولها بالمايك</button></div>' : '') +
+      '<div id="fb"></div>';
+  }
+
+  function bindProduce(step) {
+    var it = BYKEY[step.item];
+    var graded = false;
+    function gradeOnce(ok) { if (graded) return; graded = true; grade(it.key, ok); }
+    var input = document.getElementById('prodInput');
+    function reveal() {
+      var r = document.getElementById('reveal'); if (r) r.classList.remove('hidden');
+    }
+    function evaluate(text) {
+      var r = compare(it.en, text);
+      reveal();
+      gradeOnce(!!r.pass);
+      showScore(r, text, it);
+    }
+    document.getElementById('checkProd').onclick = function () { evaluate(input.value || ''); };
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); evaluate(input.value || ''); } });
+    function revealWithNext() {
+      reveal();
+      var fb = document.getElementById('fb');
+      if (!fb.innerHTML) {
+        fb.innerHTML = '<div class="card"><div class="muted" style="font-size:12.5px">الجملة الصح:</div>' +
+          '<div class="en" style="font-size:16px;margin-top:4px">' + esc(it.en) + '</div>' +
+          '<div class="muted" style="font-size:12.5px;margin-top:6px">هترجعلك تاني في آخر الجلسة.</div>' +
+          '<button class="btn primary mt" id="nextBtn">كمّل</button></div>';
+        var n = document.getElementById('nextBtn');
+        n.onclick = function () { n.disabled = true; next(); };
+      }
+    }
+    document.getElementById('revealProd').onclick = function () { gradeOnce(false); revealWithNext(); };
+    var mic = document.getElementById('micProd');
+    if (mic) mic.onclick = function () {
+      if (recBusy) return;
+      mic.textContent = 'بتسمعك...';
+      startRec.target = it.en;
+      startRec(function (text) { evaluate(text); }, function () { mic.textContent = 'قولها بالمايك'; });
+    };
   }
 
   function speakCard(step) {
@@ -757,7 +817,11 @@
       Object.keys(sess.results).forEach(function (k) {
         var it = st(k), ok = sess.results[k], base = (sess.base && sess.base[k]) || { ivl: 0 };
         it.seen++;
-        if (ok) { it.correct++; it.ivl = nextIvl(base.ivl || 0); it.due = addDays(t, it.ivl); }
+        if (ok) {
+          it.correct++; it.ivl = nextIvl(base.ivl || 0); it.due = addDays(t, it.ivl);
+          it.cdays = it.cdays || [];
+          if (it.cdays.indexOf(t) < 0) it.cdays.push(t);
+        }
         else { it.wrong++; it.ivl = 1; it.due = addDays(t, 1); }
       });
     }
@@ -789,10 +853,12 @@
     (window.UNITS || []).forEach(function (u) {
       var keys = u.items.map(function (_, i) { return u.id + ':' + i; });
       var done = keys.filter(learned).length;
+      var lvl = Math.min(4, 1 + Math.floor(4 * done / keys.length));
       html += '<div class="card tight"><div class="unitrow" data-unit="' + u.id + '" style="border:0;padding:0">' +
         '<div class="ico">' + iconFor(u.id) + '</div>' +
         '<div class="txt"><div class="nm">' + esc(u.title) + '</div><div class="sub">' + esc(u.sub) + '</div></div>' +
-        '<div class="pill ' + (done === keys.length ? 'green' : '') + '">' + done + '/' + keys.length + '</div></div>' +
+        '<div style="text-align:center"><div class="pill ' + (done === keys.length ? 'green' : '') + '">مستوى ' + lvl + '</div>' +
+        '<div class="muted" style="font-size:11px;margin-top:4px">' + done + '/' + keys.length + '</div></div></div>' +
         '<div class="bar" style="margin-top:10px"><i style="width:' + Math.round(100 * done / keys.length) + '%"></i></div></div>';
     });
     view.innerHTML = '<div class="fade">' + html + '</div>';
