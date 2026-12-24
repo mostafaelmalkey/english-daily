@@ -149,6 +149,20 @@
   .ico svg{width:20px;height:20px;stroke:var(--accent);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
   .btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .itemrow .btn svg{width:16px;height:16px}
+  .btn.small{min-height:44px}
+  nav button{min-height:56px}
+  @media (max-height: 520px){
+    header{padding-top:6px;padding-bottom:6px}
+    main{padding-top:8px}
+    .card{padding:8px 10px;margin-bottom:6px}
+    .card .big{font-size:17px}
+    .card.center .muted{display:none}
+    .card.center .btn.primary{padding:10px 16px;margin-bottom:0}
+    h1{font-size:18px}
+    .opt{padding:10px 12px;margin-bottom:6px;font-size:14.5px}
+    .mic{width:64px;height:64px}
+    #opts{max-height:calc(100vh - 230px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+  }
   input[type=range]{width:100%;accent-color:var(--accent)}
   select{width:100%;padding:12px;border-radius:12px;background:var(--card2);color:var(--text);border:1px solid var(--line);font:inherit}
 </style>

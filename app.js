@@ -332,6 +332,13 @@
     var pod = ITEMS[Math.abs(hashStr(t)) % ITEMS.length];
 
     var html = '';
+    if (!S.seenIntro) {
+      html += '<div class="card"><h2>إزاي التطبيق بيمشي</h2>' +
+        '<div class="muted">جلسة قصيرة كل يوم: ٦ جُمل.</div>' +
+        '<div class="muted">كل جملة بتتسمع، بتتكتب بالإنجليزي، وبتتقال بصوتك.</div>' +
+        '<div class="muted">وآخر حاجة موقف عميل تختار ترد عليه إزاي.</div>' +
+        '<button class="btn primary mt" id="introBtn">فهمت، يلا</button></div>';
+    }
     html += '<h1>' + hi + ' يا مصطفى</h1>';
     html += '<div class="muted mb">' + humanDate(t) + ' · ' + (doneToday ? 'جلسة النهاردة خلصت' : 'لسه فاضل جلسة واحدة') + '</div>';
 
@@ -384,6 +391,8 @@
       '<div class="muted mt" style="font-size:12.5px">' + known + ' اتقنتهم أو شفتهم · الباقي لسه</div></div>';
 
     view.innerHTML = '<div class="fade">' + html + '</div>';
+    var ib = document.getElementById('introBtn');
+    if (ib) ib.onclick = function () { S.seenIntro = true; save(); render(); };
     var rb2 = document.getElementById('resumeBtn');
     if (rb2) rb2.onclick = resumeSession;
     var qb = document.getElementById('quietBtn');
@@ -421,7 +430,7 @@
     var step = sess.steps[sess.i];
     var pct = Math.round(100 * sess.i / sess.steps.length);
     var head = '<div class="row" style="justify-content:space-between;margin-bottom:8px">' +
-      '<button class="btn small ghost" id="quitBtn" style="padding:6px 10px">✕</button>' +
+      '<button class="btn small ghost" id="quitBtn" aria-label="اقفل الجلسة" style="padding:6px 10px;min-width:44px;min-height:44px">✕</button>' +
       '<div class="muted" style="font-size:12.5px">' + (sess.i + 1) + ' من ' + sess.steps.length + '</div></div>' +
       '<div class="bar mb"><i style="width:' + pct + '%"></i></div>';
 
@@ -471,7 +480,21 @@
       var card = document.querySelector('#view .card');
       if (card) card.innerHTML += '<div class="pill gold mt" style="font-size:12px">الصوت مش شغال على الجهاز ده، فالسؤال بقى قراءة: اختار الجملة الصح.</div>';
     }
-    function play() { speak(it.en); }
+    var started = false;
+    function fallbackNote() {
+      var card = document.querySelector('#view .card');
+      if (!card || card.querySelector('.audio-warn')) return;
+      var d = document.createElement('div');
+      d.className = 'pill gold mt audio-warn';
+      d.style.fontSize = '12px';
+      d.textContent = 'مش سامع حاجة؟ الصوت مقفول (سايلنت) أو الصوت مش شغال. الجملة الصح مكتوبة في الاختيارات.';
+      card.appendChild(d);
+    }
+    function play() {
+      started = false;
+      var t = setTimeout(function () { if (!started) fallbackNote(); }, 1500);
+      speak(it.en, function () { started = true; clearTimeout(t); });
+    }
     playBtn.onclick = play;
     if (S.settings.autoPlay && voices.length) setTimeout(play, 320);
     Array.prototype.forEach.call(document.querySelectorAll('#opts .opt'), function (b) {
@@ -701,7 +724,7 @@
       }, function (err) {
         mic.classList.remove('rec');
         if (err === 'not-allowed' || err === 'service-not-allowed') {
-          state.textContent = 'المايك مقفول. افتح الإذن من المتصفح وجرب تاني.';
+          state.textContent = 'المايك مقفول. من إعدادات المتصفح: الموقع ده ← المايك ← السماح، وبعدين جرب تاني.';
         } else if (err === 'no-speech') {
           state.textContent = 'مسمعتش حاجة. جرب تاني وقولها أوضح.';
         } else {
