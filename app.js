@@ -15,6 +15,7 @@
     custom: [],
     replies: [],
     byType: {},
+    byTypeFirst: {},
     settings: { rate: 0.9, voice: '', autoPlay: true, installHintSeen: false }
   };
   var S = load();
@@ -26,6 +27,11 @@
     base.streak = s.streak || base.streak;
     base.freeze = s.freeze || base.freeze;
     base.days = s.days || {};
+    Object.keys(base.days).forEach(function (k) {
+      var d = base.days[k];
+      if (d && d.firstN == null) { d.firstN = d.answers || 0; d.firstOk = d.ok || 0; }
+      if (d && !d.keys) d.keys = [];
+    });
     base.items = s.items || {};
     base.totals = Object.assign(base.totals, s.totals || {});
     base.settings = Object.assign(base.settings, s.settings || {});
@@ -33,6 +39,7 @@
     base.custom = s.custom || [];
     base.replies = s.replies || [];
     base.byType = s.byType || {};
+    base.byTypeFirst = s.byTypeFirst || {};
     base.seenIntro = !!s.seenIntro;
     return base;
   }
@@ -335,6 +342,11 @@
       if (wasFirst) { sess.tally.first.answers++; if (ok) sess.tally.first.ok++; }
       var bt = sess.tally.by[type || 'other'] || (sess.tally.by[type || 'other'] = { answers: 0, ok: 0 });
       bt.answers++; if (ok) bt.ok++;
+      if (wasFirst) {
+        var bf = sess.tally.byFirst || (sess.tally.byFirst = {});
+        var bfx = bf[type || 'other'] || (bf[type || 'other'] = { answers: 0, ok: 0 });
+        bfx.answers++; if (ok) bfx.ok++;
+      }
       if (!(key in sess.base)) sess.base[key] = { ivl: s.ivl || 0 };
       if (!(key in sess.results)) { S.totals.answers++; if (ok) S.totals.correct++; sess.results[key] = ok; }
       if (ok) sess.right++; else sess.wrong++;
@@ -462,7 +474,7 @@
       html += '<div class="card center">' +
         '<div class="hico">' + ICO.check + '</div>' +
         '<div class="big">خلصت النهاردة</div>' +
-        '<div class="muted">' + (d.items || 6) + ' جمل · ' + (d.answers || 12) + ' سؤال · ' + Math.round(((d.firstOk != null ? d.firstOk : d.ok) || 0) * 100 / Math.max(1, (d.firstN || d.answers) || 1)) + '٪ من أول محاولة</div>' +
+        '<div class="muted">' + ((d.keys && d.keys.length) || d.items || 6) + ' جمل · ' + (d.answers || 12) + ' سؤال · ' + Math.round(((d.firstOk != null ? d.firstOk : d.ok) || 0) * 100 / Math.max(1, (d.firstN || d.answers) || 1)) + '٪ من أول محاولة</div>' +
         '<div class="mt2"><button class="btn" id="extraBtn">جلسة زيادة (اختياري)</button></div>' +
         '</div>';
     }
@@ -487,7 +499,7 @@
       '</div>';
 
     html += '<div class="card"><h2>تقدمك في الـ ' + total + ' جملة</h2><div class="bar"><i style="width:' + Math.round(100 * known / total) + '%"></i></div>' +
-      '<div class="muted mt" style="font-size:12.5px">' + known + ' اتقنتهم (يعني جاوبتهم صح في يومين مختلفين) · الباقي لسه</div></div>';
+      '<div class="muted mt" style="font-size:12.5px">' + known + ' اتعلمتها (صح في يومين مختلفين) · الباقي لسه</div></div>';
 
     if (!installed() && S.settings.installHintDay !== today()) {
       html += '<div class="card" style="border-color:rgba(96,165,250,.4)"><div class="row" style="justify-content:space-between;gap:10px">' +
@@ -539,6 +551,7 @@
     if (!S.inflight.base) S.inflight.base = {};
     if (!S.inflight.requeued) S.inflight.requeued = {};
     if (!S.inflight.steps) S.inflight.steps = [];
+    if (!S.inflight.items) S.inflight.items = [];
     if (typeof S.inflight.i !== 'number' || S.inflight.i < 0) S.inflight.i = 0;
     sess = S.inflight;
     go('session');
@@ -1252,7 +1265,7 @@
       okCount = sess.right;
     }
     var prev = S.days[t] || { items: 0, answers: 0, ok: 0, secs: 0 };
-    var newItems = sess ? sess.items.length : 6;
+    var newItems = (sess && sess.items) ? sess.items.length : 6;
     var gradedN = 0, gradedOk = 0;
     if (sess && sess.tally) { gradedN = sess.tally.answers; gradedOk = sess.tally.ok; }
     else if (sess && sess.results) {
@@ -1267,8 +1280,21 @@
       ok: (prev.ok || 0) + gradedOk,
       firstN: (prev.firstN || 0) + firstN,
       firstOk: (prev.firstOk || 0) + firstOk,
+      keys: (function () {
+        var set = {};
+        (prev.keys || []).forEach(function (k) { set[k] = 1; });
+        (sess && sess.items ? sess.items : []).forEach(function (k) { set[k] = 1; });
+        return Object.keys(set);
+      })(),
       secs: (prev.secs || 0) + secs
     };
+    if (sess && sess.tally && sess.tally.byFirst) {
+      S.byTypeFirst = S.byTypeFirst || {};
+      Object.keys(sess.tally.byFirst).forEach(function (k) {
+        var a = S.byTypeFirst[k] || (S.byTypeFirst[k] = { answers: 0, ok: 0 });
+        a.answers += sess.tally.byFirst[k].answers; a.ok += sess.tally.byFirst[k].ok;
+      });
+    }
     if (sess && sess.tally && sess.tally.by) {
       S.byType = S.byType || {};
       Object.keys(sess.tally.by).forEach(function (k) {
@@ -1309,7 +1335,9 @@
       '<div><div class="n">' + ITEMS.filter(function (i) { return mastered(i.key); }).length + '</div><div class="l">متقن</div></div>' +
       '</div>' +
       (usedFreeze ? '<div class="card" style="text-align:right;border-color:rgba(52,211,153,.45)"><div class="muted">غبت يوم، فالفريز حفظلك الستريك. فاضلك ' + S.freeze.n + ' فريز الشهر ده.</div></div>' : '') +
-      '<div class="card" style="text-align:right"><div class="muted">بكرة الصبح هتلاقي جلسة جديدة جاهزة، وفيها مراجعة للجمل اللي ضاعت منك.</div></div>' +
+      '<div class="card" style="text-align:right"><div class="muted">' + (sess && sess.wrong > 0
+        ? 'بكرة الصبح هتلاقي جلسة جديدة جاهزة، وفيها مراجعة للجمل اللي ضاعت منك.'
+        : 'بكرة الصبح هتلاقي جلسة جديدة جاهزة.') + '</div></div>' +
       '<button class="btn primary" id="homeBtn">تمام، ارجع للرئيسية</button>' +
       '</div>';
     delete S.inflight;
@@ -1519,7 +1547,8 @@
     if (sv.freeze) {
       html += '<div class="card" style="border-color:rgba(52,211,153,.45)"><div class="muted">غبت يوم، بس الفريز شغال: الستريك (' + S.streak.n + ' يوم) لسه محفوظ. أول ما تخلص جلسة النهاردة هيتخصم فريز، وفاضلك ' + (freezeLeft() - 1) + ' بعده.</div></div>';
     } else if (!streakLive && S.streak.n) {
-      html += '<div class="card" style="border-color:rgba(248,113,113,.4)"><div class="muted">الستريك (' + S.streak.n + ' يوم) وقف لأن مفيش جلسة امبارح. جلسة النهاردة بتبدأ واحد جديد.</div></div>';
+      var missed = S.streak.last ? daysBetween(S.streak.last, t) - 1 : 0;
+      html += '<div class="card" style="border-color:rgba(248,113,113,.4)"><div class="muted">الستريك (' + S.streak.n + ' يوم) وقف لأن مفيش جلسة ' + (missed === 1 ? 'امبارح' : 'من ' + missed + ' يوم') + '. جلسة النهاردة بتبدأ واحد جديد.</div></div>';
     }
     html += '<div class="stat"><div><div class="n">' + streakLive + '</div><div class="l">يوم ورا يوم</div></div>' +
       '<div><div class="n">' + days.length + '</div><div class="l">يوم اتدربت</div></div>' +
@@ -1539,12 +1568,13 @@
       '<div class="bar mt"><i style="width:' + speakAvg + '%"></i></div></div>';
 
     html += '<div class="card"><h2>حالة الجمل</h2>' +
-      '<div class="muted mb" style="font-size:12px">متقنة = جاوبتها صح 3 مرات. اتعلمتها = صح في يومين مختلفين.</div>' +
-      '<div class="row" style="justify-content:space-between"><div class="muted">متقنة</div><div>' + masteredN + '</div></div>' +
+      '<div class="muted mb" style="font-size:12px">اتعلمتها = جاوبتها صح في يومين مختلفين. متقنة = صح 3 مرات.</div>' +
+      '<div class="row" style="justify-content:space-between"><div class="muted">اتعلمتها</div><div>' + ITEMS.filter(function (i) { return learned(i.key); }).length + '</div></div>' +
+      '<div class="row" style="justify-content:space-between;margin-top:6px"><div class="muted">متقنة</div><div>' + masteredN + '</div></div>' +
       '<div class="row" style="justify-content:space-between;margin-top:6px"><div class="muted">بتتعلمها</div><div>' + learningN + '</div></div>' +
       '<div class="row" style="justify-content:space-between;margin-top:6px"><div class="muted">لسه مفتوحتش</div><div>' + (ITEMS.length - seenN) + '</div></div></div>';
 
-    var weak = ITEMS.filter(function (i) { var s = S.items[i.key]; return s && s.wrong > 0; })
+    var weak = ITEMS.filter(function (i) { var s = S.items[i.key]; return s && s.wrong > 0 && (s.due <= t || s.ivl <= 2); })
       .sort(function (a, b) { return S.items[b.key].wrong - S.items[a.key].wrong; }).slice(0, 4);
     if (weak.length) {
       html += '<div class="card"><h2>محتاجة شغل</h2>';
@@ -1555,11 +1585,11 @@
       });
       html += '</div>';
     }
-    var BT = S.byType || {};
-    var btLabels = [['listen', 'استماع'], ['meaning', 'معنى'], ['build', 'ترتيب'], ['speak', 'نطق'], ['produce', 'كتابة'], ['brief', 'بريف'], ['scenario', 'رد على عميل']];
+    var BT = (S.byTypeFirst && Object.keys(S.byTypeFirst).length) ? S.byTypeFirst : (S.byType || {});
+    var btLabels = [['listen', 'استماع'], ['reading', 'قراءة (مفيش صوت)'], ['meaning', 'معنى'], ['build', 'ترتيب'], ['speak', 'نطق'], ['produce', 'كتابة'], ['brief', 'بريف'], ['scenario', 'رد على عميل']];
     var btRows = btLabels.filter(function (x) { return BT[x[0]] && BT[x[0]].answers; });
     if (btRows.length) {
-      html += '<div class="card"><h2>الصح حسب النوع</h2>';
+      html += '<div class="card"><h2>الصح حسب النوع</h2><div class="muted mb" style="font-size:12px">من أول محاولة، زي الرقم اللي فوق.</div>';
       btRows.forEach(function (x) {
         var v = BT[x[0]];
         var pct = Math.round(100 * v.ok / Math.max(1, v.answers));
