@@ -1198,6 +1198,7 @@ window.UNITS = [
 
 window.SCENARIOS = [
  {
+  "ask": "agree",
   "msg": "Love it, but can you make the intro shorter?",
   "opts": [
    {
@@ -1218,6 +1219,7 @@ window.SCENARIOS = [
   ]
  },
  {
+  "ask": "time",
   "msg": "When will you send the final file?",
   "opts": [
    {
@@ -1238,6 +1240,7 @@ window.SCENARIOS = [
   ]
  },
  {
+  "ask": "detail",
   "msg": "This is not what we agreed on.",
   "opts": [
    {
@@ -1258,6 +1261,7 @@ window.SCENARIOS = [
   ]
  },
  {
+  "ask": "money",
   "msg": "Can you do it for ten dollars?",
   "opts": [
    {
@@ -1279,6 +1283,7 @@ window.SCENARIOS = [
   "note": "price"
  },
  {
+  "ask": "action",
   "msg": "The video is too long for Instagram.",
   "opts": [
    {
@@ -1299,6 +1304,7 @@ window.SCENARIOS = [
   ]
  },
  {
+  "ask": "yes",
   "msg": "Can you add subtitles?",
   "opts": [
    {
@@ -1322,6 +1328,7 @@ window.SCENARIOS = [
   "note": "extra"
  },
  {
+  "ask": "commit",
   "msg": "We need it by Friday.",
   "opts": [
    {
@@ -1342,6 +1349,7 @@ window.SCENARIOS = [
   ]
  },
  {
+  "ask": "action",
   "msg": "The music is too loud.",
   "opts": [
    {
@@ -1362,6 +1370,7 @@ window.SCENARIOS = [
   ]
  },
  {
+  "ask": "money",
   "msg": "Do you offer a discount for three videos?",
   "opts": [
    {
@@ -1383,6 +1392,7 @@ window.SCENARIOS = [
   "note": "price"
  },
  {
+  "ask": "yes",
   "msg": "Can we see a draft first?",
   "opts": [
    {
@@ -1406,6 +1416,7 @@ window.SCENARIOS = [
   "note": "extra"
  },
  {
+  "ask": "close",
   "msg": "Sorry, we went with someone else.",
   "opts": [
    {
@@ -1426,6 +1437,7 @@ window.SCENARIOS = [
   ]
  },
  {
+  "ask": "money",
   "msg": "How do you want to be paid?",
   "opts": [
    {

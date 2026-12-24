@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v34 · 2026-12-24';
+  var APP_V = 'v35 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -762,6 +762,7 @@
       '<button class="btn primary" id="zPlay" style="width:auto;margin:0 auto;padding:16px 26px;font-size:18px">' + ICO.say + ' اسمع الصوت</button>' +
       '<button class="btn small ghost mt" id="zSlow">0.6x أبطأ</button>' +
       '<div class="muted mt" style="font-size:12.5px">زي «' + esc(it.sound) + '» في ' + esc(it.exAr) + ' ' + esc(it.emoji) + '</div>' +
+      '<div id="zWarn" class="hidden"></div>' +
       '</div>' +
       '<div id="zopts" class="row" style="gap:10px;justify-content:center;flex-wrap:wrap">' +
       opts.map(function (o) { return '<button class="opt zopt" data-k="' + esc(o.key) + '" style="font-size:26px;min-width:88px;min-height:64px;direction:ltr">' + esc(o.letter) + '</button>'; }).join('') +
@@ -769,37 +770,64 @@
   }
   function bindZLetter(step) {
     var it = zByKey(step.z);
-    var played = false;
-    function play(rate) {
-      played = true;
-      // the sound, then the word; the letter's name is written, not spoken
-      speak(it.sound, function () { speak(it.ex, null, { rate: 0.85, lang: 'en-US' }); }, { rate: rate || 0.85, lang: 'ar-EG' });
+    var slowMode = false;
+    var noAr = !pickVoiceFor('ar');
+    var missed = false;
+    function showWarn(kind) {
+      var w = document.getElementById('zWarn');
+      if (!w) return;
+      w.className = 'pill gold mt audio-warn';
+      w.style.fontSize = '12px';
+      w.textContent = kind === 'novoice'
+        ? 'الجهاز ده مفيهوش صوت عربي، فالصوت مش هيطلع. الصوت مكتوب: «' + it.sound + '» — اقرأه بالمصري، واختار ' + (it.stage === 'letters' ? 'الحرف' : 'الشكل') + ' اللي بيطلع الصوت ده.'
+        : 'الصوت مش شغال على الجهاز ده (خطأ في التشغيل). جرّب تسمع تاني، ولو مش اشتغل اقرا الصوت المكتوب: «' + it.sound + '».';
+    }
+    function play() {
+      var r = slowMode ? 0.55 : 0.9;
+      var started = false;
+      var t = setTimeout(function () { if (!started) showWarn(noAr ? 'novoice' : 'error'); }, 2800);
+      // الصوت بالمصري، وبعده الكلمة بالإنجليزي. اسم الحرف مكتوب مش منطوق
+      speak(it.sound, function () { speak(it.ex, null, { rate: r, lang: 'en-US' }); }, {
+        rate: r, lang: 'ar-EG',
+        onStart: function () { started = true; clearTimeout(t); },
+        onError: function () { started = true; clearTimeout(t); showWarn(noAr ? 'novoice' : 'error'); }
+      });
     }
     var pb = document.getElementById('zPlay');
     if (pb) pb.onclick = function () { play(); };
-    if (!ttsOk || !voices.length) {
-      var zc = document.querySelector('#view .card');
-      if (zc) zc.innerHTML += '<div class="pill gold mt" style="font-size:12px">الصوت مش شغال على الجهاز ده. اقرا الصوت المكتوب تحت، واختار الحرف.</div>';
-    }
+    if (noAr) showWarn('novoice');
     var sl2 = document.getElementById('zSlow');
-    if (sl2) sl2.onclick = function () { play(0.55); };
-    setTimeout(function () { play(); }, 350);
+    if (sl2) sl2.onclick = function () {
+      slowMode = !slowMode;
+      sl2.textContent = slowMode ? 'سرعة عادية' : '0.6x أبطأ';
+      sl2.className = 'btn small mt ' + (slowMode ? 'primary' : 'ghost');
+      play();
+    };
+    if (!noAr) setTimeout(function () { play(); }, 350);
     Array.prototype.forEach.call(document.querySelectorAll('.zopt'), function (b) {
       b.onclick = function () {
-        var ok = b.getAttribute('data-k') === it.key;
+        var k = b.getAttribute('data-k');
+        if (k !== it.key) {
+          b.classList.add('wrong');
+          b.disabled = true;
+          missed = true;
+          var f0 = document.getElementById('fb');
+          if (f0) f0.innerHTML = '<div class="card center"><div class="muted">مش ده. جرب تاني.</div></div>';
+          return;
+        }
         stopSpeak();
         Array.prototype.forEach.call(document.querySelectorAll('.zopt'), function (x) {
           x.disabled = true;
           if (x.getAttribute('data-k') === it.key) x.classList.add('correct');
-          else if (x === b) x.classList.add('wrong');
         });
-        gradeZero(it.key, ok);
+        // غلطة واحدة معناها إنه لسه مش عارفها: تتحسب محتاجة مراجعة بكرة
+        gradeZero(it.key, !missed);
         var fb = document.getElementById('fb');
         fb.innerHTML = '<div class="card center">' +
           '<div style="font-size:44px">' + esc(it.emoji) + '</div>' +
           '<div class="en" style="font-size:22px;font-weight:700;direction:ltr">' + esc(it.letter) + ' · ' + esc(it.ex) + '</div>' +
           '<div class="muted">' + esc(it.exAr) + ' · صوته زي «' + esc(it.sound) + '»</div>' +
-          '<div class="mt" style="font-weight:600;color:' + (ok ? 'var(--green)' : 'var(--red)') + '">' + (ok ? 'صح' : 'لأ، ده ' + esc(it.letter)) + '</div>' +
+          '<div class="mt" style="font-weight:600;color:var(--green)">' + (missed ? 'صح، ده ' + esc(it.letter) + '. هتشوفه تاني بكرة عشان تثبّت.' : 'صح') + '</div>' +
           '<button class="btn primary mt" id="nextBtn">كمّل</button></div>';
         document.getElementById('nextBtn').onclick = next;
         try { fb.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
@@ -1416,12 +1444,215 @@
     if (allDone()) setTimeout(finish, 200);
   }
 
+  /* ================= فحص رد العميل ================= */
+  var SPELL = {
+    teh: 'the', hte: 'the', thsi: 'this', tihs: 'this', thier: 'their',
+    recieve: 'receive', recieved: 'received', recieving: 'receiving',
+    beleive: 'believe', belive: 'believe', beleived: 'believed', acheive: 'achieve',
+    adress: 'address', alot: 'a lot',
+    becuase: 'because', becasue: 'because', becouse: 'because', beacuse: 'because', becoz: 'because',
+    wich: 'which', wierd: 'weird', definately: 'definitely', defintely: 'definitely',
+    seperate: 'separate', seperated: 'separated', untill: 'until',
+    wendsday: 'Wednesday', wednsday: 'Wednesday',
+    yesteday: 'yesterday', yestarday: 'yesterday',
+    tomorow: 'tomorrow', tommorow: 'tomorrow', tommorrow: 'tomorrow',
+    begining: 'beginning', buisness: 'business',
+    succesful: 'successful', sucessful: 'successful', succesfully: 'successfully',
+    occured: 'occurred', ocurred: 'occurred',
+    freind: 'friend', freinds: 'friends', freindly: 'friendly',
+    writting: 'writing', writen: 'written', editng: 'editing',
+    vidio: 'video', vidoe: 'video', vedio: 'video',
+    proffesional: 'professional', proffessional: 'professional',
+    experiance: 'experience', excercise: 'exercise', excersize: 'exercise',
+    enviroment: 'environment', goverment: 'government', grammer: 'grammar', gramar: 'grammar',
+    imediately: 'immediately', immediatly: 'immediately',
+    neccessary: 'necessary', necesary: 'necessary',
+    occassion: 'occasion', ocasion: 'occasion',
+    oppurtunity: 'opportunity', oppurtunities: 'opportunities',
+    prefered: 'preferred', refered: 'referred', refering: 'referring',
+    remeber: 'remember', resturant: 'restaurant', restaraunt: 'restaurant',
+    rythm: 'rhythm', similiar: 'similar', sincerly: 'sincerely', speach: 'speech',
+    strenght: 'strength', suprise: 'surprise', suprised: 'surprised', supprise: 'surprise', surprize: 'surprise',
+    thourough: 'thorough', truely: 'truly', unfortunatly: 'unfortunately',
+    usualy: 'usually', usally: 'usually', vaccum: 'vacuum',
+    wether: 'whether', wheather: 'weather',
+    whith: 'with', wih: 'with', wiht: 'with', whithout: 'without', wothout: 'without',
+    agian: 'again', agianst: 'against', allways: 'always', allready: 'already', allmost: 'almost',
+    answere: 'answer', awnser: 'answer', awsome: 'awesome', beautifull: 'beautiful',
+    benifit: 'benefit', bougth: 'bought', buyed: 'bought', calender: 'calendar',
+    cammera: 'camera', carefull: 'careful', carrer: 'career', cheif: 'chief',
+    childs: 'children', choise: 'choice',
+    cliant: 'client', cleint: 'client', clints: 'clients', cleints: 'clients',
+    collegue: 'colleague', comming: 'coming', commited: 'committed', commitee: 'committee',
+    comunicate: 'communicate', comunication: 'communication', continous: 'continuous',
+    couse: 'course', cuorse: 'course', cource: 'course',
+    decison: 'decision', decission: 'decision', desicion: 'decision',
+    delevary: 'delivery', delivary: 'delivery', delivry: 'delivery',
+    describtion: 'description', developement: 'development',
+    diffrent: 'different', diferent: 'different', diffrence: 'difference', difrence: 'difference',
+    dissapoint: 'disappoint', dissapointed: 'disappointed',
+    eigth: 'eighth', embarass: 'embarrass', equiptment: 'equipment', especialy: 'especially',
+    exapmle: 'example', exampel: 'example', exellent: 'excellent', excelent: 'excellent',
+    explaination: 'explanation', familar: 'familiar', febuary: 'February', finaly: 'finally',
+    foriegn: 'foreign', forigen: 'foreign', fourty: 'forty', futher: 'further',
+    garantee: 'guarantee', gaurantee: 'guarantee', generaly: 'generally', gratefull: 'grateful',
+    happend: 'happened', hapened: 'happened', happines: 'happiness', hight: 'height',
+    hopefull: 'hopeful', hunderd: 'hundred', hundered: 'hundred',
+    imporant: 'important', importent: 'important', increse: 'increase',
+    intresting: 'interesting', interessting: 'interesting', interveiw: 'interview',
+    jorney: 'journey', knowlege: 'knowledge', knwo: 'know',
+    langauge: 'language', languge: 'language', lenght: 'length', libary: 'library',
+    lisence: 'license', lisen: 'listen', listin: 'listen', losed: 'lost', mabye: 'maybe',
+    maintanance: 'maintenance', managment: 'management', mesage: 'message', messsage: 'message',
+    ninty: 'ninety', noticable: 'noticeable', nowdays: 'nowadays', offcourse: 'of course',
+    oppinion: 'opinion', oposite: 'opposite', orignal: 'original', payed: 'paid', peice: 'piece',
+    peopel: 'people', peopl: 'people', poeple: 'people', persue: 'pursue', plesae: 'please',
+    posible: 'possible', possable: 'possible', preperation: 'preparation', presenation: 'presentation',
+    probaly: 'probably', probally: 'probably', propably: 'probably', proffesion: 'profession',
+    promiss: 'promise', pronounciation: 'pronunciation', publically: 'publicly', quater: 'quarter',
+    questionaire: 'questionnaire', realy: 'really', reccomend: 'recommend', recomend: 'recommend',
+    reguardless: 'regardless', relevent: 'relevant', replyed: 'replied', responce: 'response',
+    scedule: 'schedule', schedual: 'schedule', shedule: 'schedule',
+    sentance: 'sentence', sentenses: 'sentences', servise: 'service', shure: 'sure',
+    somthing: 'something', somethink: 'something', spesific: 'specific', teached: 'taught',
+    thankyou: 'thank you', theres: "there's", thnik: 'think', thnk: 'think',
+    tonigth: 'tonight', tonite: 'tonight', tryed: 'tried', usefull: 'useful', verry: 'very',
+    wating: 'waiting', welcom: 'welcome', wieght: 'weight', wil: 'will', wnat: 'want',
+    woudl: 'would', woud: 'would',
+    informations: 'information', advices: 'advice', feedbacks: 'feedback',
+    equipments: 'equipment', softwares: 'software', homeworks: 'homework',
+    knowledges: 'knowledge', peoples: 'people', staffs: 'staff'
+  };
+  var APOS = {
+    dont: "don't", doesnt: "doesn't", didnt: "didn't", cant: "can't", wont: "won't",
+    isnt: "isn't", arent: "aren't", wasnt: "wasn't", werent: "weren't",
+    havent: "haven't", hasnt: "hasn't", hadnt: "hadn't", couldnt: "couldn't",
+    wouldnt: "wouldn't", shouldnt: "shouldn't", thats: "that's", youre: "you're",
+    theyre: "they're", weve: "we've", youve: "you've", theyve: "they've",
+    whats: "what's", heres: "here's", im: "I'm", ive: "I've"
+  };
+  var CONCEPT = {
+    yes: ['yes', 'sure', 'ok', 'okay', 'of course', 'no problem', 'i will', "i'll", 'i can', 'can do',
+      'definitely', 'absolutely', 'yep', 'yeah', 'done', 'will do', 'no worries', 'fine', 'sounds good'],
+    time: ['tomorrow', 'today', 'tonight', 'morning', 'afternoon', 'evening', 'night', 'noon', 'midnight',
+      'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'by', 'before',
+      'hour', 'hours', 'minute', 'minutes', 'week', 'month', 'am', 'pm', 'ten', 'nine', 'eight',
+      'seven', 'six', 'two', 'three', 'one', 'next week', 'later today', 'asap'],
+    money: ['dollar', 'dollars', 'usd', 'egp', 'pound', 'price', 'cost', 'charge', 'pay', 'paid',
+      'payment', 'instapay', 'vodafone', 'cash', 'bank', 'transfer', 'paypal', 'fee', 'budget',
+      'ten', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'hundred', 'half'],
+    action: ['trim', 'cut', 'shorten', 'shorter', 'remove', 'reduce', 'fix', 'change', 'redo',
+      'send', 'make', 'add', 'bring', 'lower', 'adjust', 'export', 'render', 'deliver', 'split',
+      'version', 'reels', 'vertical', 'resize', 're-edit', 'edit', 'turn down'],
+    detail: ['which', 'what', 'where', 'part', 'parts', 'detail', 'details', 'scene', 'shot',
+      'timestamp', 'minute', 'fix', 'check', 'show me', 'point', 'explain', 'tell me', 'specify'],
+    commit: ['yes', 'sure', 'ok', 'okay', 'i can', 'i will', "i'll", 'can do', 'no problem', 'if',
+      'tight', 'that works', 'works for me', 'confirm', 'on time', 'in time'],
+    close: ['thanks', 'thank you', 'no problem', 'ok', 'okay', 'next time', 'keep me in mind',
+      'good luck', 'all the best', 'understand', 'appreciate', 'no worries', 'take care', 'of course']
+  };
+  var ASKLABEL = {
+    yes: 'موافقة واضحة', agree: 'موافقة أو خطوة محددة', time: 'ميعاد',
+    money: 'سعر أو طريقة دفع', action: 'حل عملي', detail: 'تفاصيل المشكلة',
+    commit: 'تأكيد إنك هتسلّم', close: 'قفل محترم للكلام'
+  };
+  var PUSHY = ['or nothing', 'you made a mistake', 'you are wrong', 'you were wrong', 'not my problem',
+    'your problem', 'impossible', 'i told you', 'as i said', 'you must', 'pay now', 'cash only',
+    'you should have', "i don't care", 'i do not care', 'not my job', 'no way', 'are you serious',
+    'read the brief', 'look at the brief', 'you did not read', 'that is your fault'];
+  var SOFT = ['sorry sorry', 'so sorry', 'really sorry', 'very sorry', 'for free', 'free of charge',
+    'i will try', "i'll try", 'do my best', 'no problem at all', 'any price', 'as you like',
+    'i hope i can', 'maybe i can', 'i am not sure', "i'm not sure", 'i apologize for everything'];
+  var VAGUE = ['whatever you prefer', 'whatever you want', 'we will see', 'soon', 'later', 'asap',
+    'i think', 'somehow', 'something like that', 'some time', 'i will see', "i'll see"];
+
+  function hasWord(low, w) {
+    if (w.indexOf(' ') >= 0) return low.indexOf(' ' + w) >= 0 || low.indexOf(w) >= 0;
+    return new RegExp('(^|[^a-z])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z]|$)').test(low);
+  }
+  function hasAny(low, arr) {
+    for (var i = 0; i < arr.length; i++) if (hasWord(low, arr[i])) return true;
+    return false;
+  }
+  function lowOf(s) {
+    return ' ' + String(s || '').toLowerCase().replace(/[\u2019]/g, "'").replace(/\s+/g, ' ').trim() + ' ';
+  }
+  function langCheck(raw) {
+    var errs = [], seen = {};
+    function add(said, right, why) {
+      var k = String(said).toLowerCase() + '>' + right;
+      if (seen[k]) return;
+      seen[k] = 1;
+      errs.push({ said: said, right: right, why: why || '' });
+    }
+    var txt = String(raw || '').replace(/[\u2019]/g, "'");
+    var toks = txt.split(/\s+/), prev = '';
+    toks.forEach(function (t) {
+      var clean = t.toLowerCase().replace(/^[^a-z']+/, '').replace(/[^a-z']+$/, '');
+      var rawTok = t.replace(/^[^A-Za-z']+/, '').replace(/[^A-Za-z']+$/, '');
+      if (!clean) return;
+      if (rawTok === 'i') add('i', 'I', 'الضمير I دايمًا capital');
+      else if (/^i'(m|ve|ll|d)$/.test(rawTok)) add(rawTok, 'I' + rawTok.slice(1), 'الضمير I دايمًا capital');
+      if (SPELL[clean]) add(clean, SPELL[clean], 'إملاء');
+      else if (APOS[clean]) add(clean, APOS[clean], 'ناقصها apostrophe');
+      if (prev && prev === clean && clean.length > 1) add(clean + ' ' + clean, clean, 'الكلمة اتكررت');
+      prev = clean;
+    });
+    var m;
+    var vowelRe = /\b(a)\s+([aeiou][a-z']+)/gi;
+    var exc = { university: 1, user: 1, unique: 1, unit: 1, union: 1, uniform: 1, us: 1, uk: 1, usa: 1, one: 1, european: 1, usual: 1, useful: 1, ux: 1, url: 1 };
+    while ((m = vowelRe.exec(txt))) {
+      if (!exc[m[2].toLowerCase()]) add(m[1] + ' ' + m[2], 'an ' + m[2], 'قبل حرف متحرك بنقول an');
+    }
+    var consRe = /\b(an)\s+([bcdfgjklmnpqrstvwxyz][a-z']+)/gi;
+    var exc2 = { hour: 1, honest: 1, honor: 1, honour: 1, heir: 1, html: 1, mba: 1, mp: 1, sms: 1, fps: 1 };
+    while ((m = consRe.exec(txt))) {
+      if (!exc2[m[2].toLowerCase()]) add(m[1] + ' ' + m[2], 'a ' + m[2], 'قبل حرف ساكن بنقول a');
+    }
+    var irregular = { went: 'go', saw: 'see', had: 'have', made: 'make', took: 'take', gave: 'give', came: 'come', knew: 'know', got: 'get', said: 'say', found: 'find', thought: 'think', bought: 'buy', brought: 'bring', sent: 'send', told: 'tell', wrote: 'write', spoke: 'speak', ate: 'eat', ran: 'run', slept: 'sleep', paid: 'pay', met: 'meet' };
+    var dnRe = /\b(did not|didn't|does not|doesn't|do not|don't)\s+([a-z]+)/gi;
+    while ((m = dnRe.exec(txt))) {
+      var v = m[2].toLowerCase();
+      if (irregular[v]) add(m[1] + ' ' + m[2], m[1] + ' ' + irregular[v], "بعد didn't الفعل بيرجع للمصدر");
+    }
+    var mtRe = /\b(can|will|would|should|could|must|may|might)\s+to\s+([a-z]+)/gi;
+    while ((m = mtRe.exec(txt))) add(m[1] + ' to ' + m[2], m[1] + ' ' + m[2], 'مفيش to بعد الفعل المساعد');
+    if (/\bmore better\b/i.test(txt)) add('more better', 'better', 'better مش بتيجي مع more');
+    return errs;
+  }
+  function toneCheck(low) {
+    if (hasAny(low, PUSHY)) return 'pushy';
+    if (hasAny(low, SOFT)) return 'soft';
+    if (hasAny(low, VAGUE)) return 'vague';
+    return 'calm';
+  }
+  function checkReply(sc, text) {
+    var low = lowOf(text);
+    var ask = sc.ask || 'yes';
+    var grp = CONCEPT[ask] || CONCEPT.yes;
+    var answered = hasAny(low, grp);
+    var tone = toneCheck(low);
+    var errs = langCheck(text);
+    var words2 = low.trim() ? low.trim().split(' ').length : 0;
+    var praise;
+    if (answered && tone === 'calm' && !errs.length) praise = 'رد كامل. مفيش حاجة تتعدل في الرد ده.';
+    else if (answered && tone === 'calm') praise = 'فهمت المطلوب وجاوبت عليه بهدوء. باقي شوية تحسينات صغيرة تحت.';
+    else if (answered) praise = 'جاوبت على السؤال. تحت في حاجتين تحسّنهم.';
+    else if (!errs.length) praise = 'إنجليزيتك سليمة. ناقص بس إنك تجاوب على اللي اتسأل.';
+    else praise = 'حاولت ترد، وده أهم خطوة. تحت اللي محتاج تعديل.';
+    return { answered: answered, ask: ask, tone: tone, errs: errs, praise: praise, words: words2 };
+  }
+
   function scenarioCard(step) {
     var sc = SCEN[step.scen];
     var order = sc.opts.map(function (o, i) { return i; });
     shuffle(order);
+    var canSay = !!(voices.length && typeof speechSynthesis !== 'undefined');
     return '<div class="card"><div class="muted mb">العميل بيقول:</div>' +
-      '<div class="en" style="font-size:18px;font-weight:600">"' + esc(sc.msg) + '"</div></div>' +
+      '<div class="en" style="font-size:18px;font-weight:600;direction:ltr;text-align:left">"' + esc(sc.msg) + '"</div>' +
+      (canSay ? '<div class="row mt"><button class="btn small ghost" id="sayClient">' + ICO.say + ' اسمع العميل</button>' +
+        '<button class="btn small ghost" id="sayClientSlow">أبطأ</button></div>' : '') +
+      '</div>' +
       '<div class="muted mb">ترد إزاي؟</div>' +
       '<div id="opts">' + order.map(function (i) {
         return '<button class="opt en" data-i="' + i + '">' + esc(sc.opts[i].t) + '</button>';
@@ -1433,6 +1664,17 @@
     var toneLabel = { pushy: 'نبرة ضاغطة أو متسرّعة', soft: 'متنازل زيادة', vague: 'غامض' };
     var right = null;
     right = sc.opts.filter(function (o) { return o.ok; })[0] || sc.opts[0];
+    var sayBtn = document.getElementById('sayClient');
+    function playClient(rate) {
+      speak(sc.msg, null, { rate: rate || S.settings.rate || 0.9 });
+      if (sayBtn) sayBtn.innerHTML = ICO.say + ' اسمع تاني';
+    }
+    if (sayBtn) {
+      sayBtn.onclick = function () { playClient(); };
+      var slowBtn = document.getElementById('sayClientSlow');
+      if (slowBtn) slowBtn.onclick = function () { playClient(0.6); };
+      if (S.settings.autoPlay) setTimeout(function () { playClient(); }, 380);
+    }
     Array.prototype.forEach.call(document.querySelectorAll('#opts .opt'), function (b) {
       b.onclick = function () {
         var i = +b.getAttribute('data-i');
@@ -1452,44 +1694,103 @@
           (sc.note === 'pay' ? '<div class="muted" style="font-size:12px;margin-top:6px">قول طريقة الدفع بوضوح مرة واحدة، وسيب الباب مفتوح لبديل.</div>' : '') +
           (ok && chosen.model !== true && sc.opts.some(function (o) { return o.ok && o.model; })
             ? '<div class="divider"></div><div class="muted" style="font-size:12.5px">الأفضل كان:</div>' +
-              '<div class="en mt" style="font-size:15px">' + esc(sc.opts.filter(function (o) { return o.ok && o.model; })[0].t) + '</div>' +
+              '<div class="en mt" style="font-size:15px;direction:ltr;text-align:left">' + esc(sc.opts.filter(function (o) { return o.ok && o.model; })[0].t) + '</div>' +
               '<div class="muted" style="font-size:12px">' + esc(sc.opts.filter(function (o) { return o.ok && o.model; })[0].why || '') + '</div>'
             : '') +
           (ok ? '' : '<div class="divider"></div><div class="muted" style="font-size:12.5px">الأفضل كان:</div>' +
-            '<div class="en mt" style="font-size:15px">' + esc(right.t) + '</div>' +
+            '<div class="en mt" style="font-size:15px;direction:ltr;text-align:left">' + esc(right.t) + '</div>' +
             '<div class="muted">' + esc(right.why) + '</div>') +
           '<div class="divider"></div>' +
-          '<div class="muted" style="font-size:12.5px">اكتب ردك انت بكلماتك:</div>' +
+          '<div class="muted" style="font-size:12.5px">دورك: رد على العميل بكلماتك. اكتب أو اتكلم.</div>' +
           '<textarea id="replyBox" dir="ltr" placeholder="Type your reply in English" style="width:100%;height:96px;margin-top:6px;border-radius:12px;background:var(--card2);color:var(--text);border:1px solid var(--line);padding:12px;font-size:16px;font-family:inherit"></textarea>' +
-          '<div class="row mt"><button class="btn small ghost" id="modelBtn">شوف رد نموذجي</button></div>' +
-          '<div class="hidden" id="model" style="margin-top:8px"><div class="en" style="font-size:14px">' + esc(right.t) + '</div>' +
+          '<div class="row mt" style="flex-wrap:wrap">' +
+          (SR ? '<button class="btn small ghost" id="micReply" aria-label="قول ردك بالمايك">' + micSvg() + ' قول ردك</button>' : '') +
+          '<button class="btn small ghost" id="modelBtn">شوف رد نموذجي</button></div>' +
+          '<div class="muted hidden" id="micNote" style="font-size:12px;margin-top:6px"></div>' +
+          '<div class="hidden" id="model" style="margin-top:8px"><div class="en" style="font-size:14px;direction:ltr;text-align:left">' + esc(right.t) + '</div>' +
           '<div class="muted" style="font-size:12px">' + esc(right.why) + '</div></div>' +
+          '<div id="checkOut" class="mt"></div>' +
           '<div class="mt"><button class="btn primary" id="nextBtn">كمّل</button></div></div>';
         var mb = document.getElementById('modelBtn');
         if (mb) mb.onclick = function () { document.getElementById('model').classList.remove('hidden'); };
+        var box = document.getElementById('replyBox');
         var nb2 = document.getElementById('nextBtn');
+        box.addEventListener('input', function () {
+          nb2.textContent = box.value.trim() ? 'افحص ردك' : 'كمّل';
+        });
+        var mic = document.getElementById('micReply');
+        if (mic) mic.onclick = function () {
+          if (recBusy) return;
+          var html0 = mic.innerHTML;
+          mic.innerHTML = 'بتسمعك...';
+          var note = document.getElementById('micNote');
+          startRec.target = right.t;
+          startRec(function (text) {
+            mic.innerHTML = html0;
+            if (!text) { if (note) { note.classList.remove('hidden'); note.textContent = 'مسمعتش حاجة. جرب تاني أو اكتب.'; } return; }
+            box.value = text;
+            nb2.textContent = 'افحص ردك';
+            if (note) { note.classList.remove('hidden'); note.textContent = 'ده اللي سمعته. عدّله لو محتاج، وبعدين دوس افحص ردك.'; }
+          }, function (err) {
+            mic.innerHTML = html0;
+            if (!note) return;
+            note.classList.remove('hidden');
+            note.textContent = (err === 'not-allowed' || err === 'service-not-allowed')
+              ? 'المايك مقفول. من إعدادات المتصفح: الموقع ده ← المايك ← السماح.'
+              : err === 'unsupported' ? 'المتصفح ده مش بيدعم المايك. اكتب ردك عادي.'
+              : 'مسمعتش حاجة، جرب تاني. أو اكتب ردك.';
+          });
+        };
         nb2.onclick = function () {
-          var box = document.getElementById('replyBox');
           var txt = ((box && box.value) || '').trim();
-          if (txt) {
-            S.replies = S.replies || [];
-            S.replies.unshift({ d: today(), q: sc.msg, t: txt });
-            S.replies = S.replies.slice(0, 50);
-            save();
-            var fbx = document.getElementById('fb');
-            if (fbx) {
-              fbx.innerHTML = '<div class="card"><div class="muted" style="font-size:12.5px">ردك اتسجل:</div>' +
-                '<div class="en" style="font-size:15px;margin-top:6px">' + esc(txt) + '</div>' +
-                '<div class="divider"></div><div class="muted" style="font-size:12.5px">الرد النموذجي:</div>' +
-                '<div class="en" style="font-size:15px;margin-top:4px">' + esc(right.t) + '</div>' +
-                '<div class="muted" style="font-size:12px;margin-top:4px">' + esc(right.why || '') + '</div>' +
-                '<button class="btn primary mt" id="nextBtn2b">كمّل</button></div>';
-              var nb3 = document.getElementById('nextBtn2b');
-              if (nb3) nb3.onclick = function () { nb3.disabled = true; next(); };
-            }
-            return;
+          if (!txt) { nb2.disabled = true; next(); return; }
+          S.replies = S.replies || [];
+          S.replies.unshift({ d: today(), q: sc.msg, t: txt });
+          S.replies = S.replies.slice(0, 50);
+          save();
+          var chk = checkReply(sc, txt);
+          S.replies[0].chk = { answered: chk.answered, tone: chk.tone, errs: chk.errs.length };
+          save();
+          var askAr = ASKLABEL[chk.ask] || 'اللي اتسأل';
+          var toneLine = chk.tone === 'pushy' ? 'نبرتك حادة شوية. قول نفس الكلام بهدوء من غير تهديد أو لوم.'
+            : chk.tone === 'soft' ? 'نبرتك متنازلة زيادة: اعتذار كتير أو وعد من غير رقم.'
+            : chk.tone === 'vague' ? 'نبرتك مش محددة: مفيش ميعاد ولا رقم ولا خطوة واضحة.'
+            : 'نبرتك هادية وواضحة.';
+          var langHTML;
+          if (!chk.errs.length) langHTML = '<div class="muted" style="font-size:13px">مفيش أخطاء إملائية واضحة.</div>';
+          else {
+            langHTML = chk.errs.slice(0, 4).map(function (e) {
+              return '<div style="margin-top:6px"><div class="en" dir="ltr" style="font-size:13px;text-align:left">' +
+                '<span style="color:var(--red)">' + esc(e.said) + '</span>' +
+                '<span class="muted"> → </span>' +
+                '<span style="color:var(--accent);font-weight:600">' + esc(e.right) + '</span></div>' +
+                (e.why ? '<div class="muted" style="font-size:11.5px">' + esc(e.why) + '</div>' : '') + '</div>';
+            }).join('');
+            if (chk.errs.length > 4) langHTML += '<div class="muted" style="font-size:12px;margin-top:6px">و' + (chk.errs.length - 4) + ' كمان.</div>';
           }
-          nb2.disabled = true; next();
+          var co = document.getElementById('checkOut');
+          co.innerHTML = '<div class="card"><div class="row"><div style="font-size:20px">' + (chk.answered && chk.tone === 'calm' && !chk.errs.length ? ICO.check : ICO.bulb) + '</div>' +
+            '<div style="font-weight:600">فحص ردك</div></div>' +
+            '<div class="mt" style="font-size:13.5px">' + esc(chk.praise) + '</div>' +
+            '<div class="divider"></div>' +
+            '<div style="font-size:13px">' + (chk.answered
+              ? '<span class="muted">جاوبت على السؤال (' + esc(askAr) + ').</span>'
+              : '<span class="muted">السؤال كان بيسأل عن ' + esc(askAr) + '، ومردتش بحاجة من نوع ' + esc(askAr) + '. زوّدها في ردك.</span>') + '</div>' +
+            '<div style="font-size:13px;margin-top:6px">' + esc(toneLine) + '</div>' +
+            '<div style="margin-top:8px"><div class="muted" style="font-size:12.5px">الإملاء والجرامر:</div>' + langHTML + '</div>' +
+            '<div class="divider"></div><div class="muted" style="font-size:12.5px">الرد النموذجي:</div>' +
+            '<div class="en" style="font-size:14px;margin-top:4px;direction:ltr;text-align:left">' + esc(right.t) + '</div>' +
+            '<div class="muted" style="font-size:12px;margin-top:4px">' + esc(right.why || '') + '</div>' +
+            '<div class="muted" style="font-size:11.5px;margin-top:10px">الفحص ده قواعد ثابتة جوه التطبيق، مش تصحيح بشري. لو ردك جديد ومختلف، خده كإشارة مش حكم.</div>' +
+            '</div>';
+          nb2.disabled = true;
+          co.scrollIntoView({ block: 'nearest' });
+          var fbx = document.getElementById('fb');
+          if (fbx) {
+            fbx.insertAdjacentHTML('beforeend', '<div class="mt"><button class="btn primary" id="nextBtn2b">كمّل</button></div>');
+            var nb3 = document.getElementById('nextBtn2b');
+            if (nb3) nb3.onclick = function () { nb3.disabled = true; next(); };
+          }
         };
         if (sess) {
           if (!sess.tally) sess.tally = { answers: 0, ok: 0, first: { answers: 0, ok: 0 }, by: {} };
@@ -1934,11 +2235,16 @@
     html += '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div style="font-weight:700">فريز الستريك: ' + freezeLeft() + ' من 2</div><div class="muted" style="font-size:12.5px;margin-top:3px">لو غبت يوم واحد، الفريز بيحافظ على الستريك بدل ما يرجع صفر. بيتجدد أول كل شهر.</div></div></div>';
     html += '<div class="card"><h2>الأسبوع ده</h2><div class="week">' +
       week.map(function (w) {
-        var a = (S.days[w.k] && S.days[w.k].secs) || 0;
+        var dd = S.days[w.k] || {};
+        var a = dd.secs || 0;
         var hgt = Math.max(6, Math.round(72 * a / maxA));
-        return '<div class="' + (w.on ? 'on' : '') + '" style="height:' + hgt + 'px"></div>';
+        var zOnly = !!(w.on && dd.zero && !dd.sentence);
+        return '<div class="' + (w.on ? 'on' : '') + (zOnly ? ' zday' : '') + '" style="height:' + hgt + 'px"' +
+          ' title="' + (zOnly ? 'يوم حروف من الصفر' : '') + '">' + (zOnly ? '<b>أ</b>' : '') + '</div>';
       }).join('') + '</div><div class="weeklabels">' +
-      week.map(function (w) { return '<div>' + dayShort(w.k) + '</div>'; }).join('') + '</div></div>';
+      week.map(function (w) { return '<div>' + dayShort(w.k) + '</div>'; }).join('') + '</div>' +
+      (week.some(function (w) { var dd = S.days[w.k] || {}; return w.on && dd.zero && !dd.sentence; })
+        ? '<div class="muted" style="font-size:11.5px;margin-top:6px">الأصفر بحرف أ = يوم حروف من الصفر، من غير جلسة جمل.</div>' : '') + '</div>';
 
     html += '<div class="card"><h2>النطق</h2>' +
       '<div class="row" style="justify-content:space-between"><div class="muted">متوسط آخر محاولاتك</div><div style="font-weight:700">' + (speakAvg ? speakAvg + '٪' : 'لسه مفيش') + '</div></div>' +
