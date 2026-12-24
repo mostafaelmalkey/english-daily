@@ -72,7 +72,7 @@
     if (!S.items[key]) S.items[key] = { seen: 0, correct: 0, wrong: 0, ivl: 0, due: today(), best: 0 };
     return S.items[key];
   }
-  function mastered(key) { var s = S.items[key]; return !!(s && s.ivl >= 8); }
+  function mastered(key) { var s = S.items[key]; return !!(s && s.correct >= 3); }
   function learned(key) { var s = S.items[key]; return !!(s && s.correct > 0); }
 
   /* ================= الصوت ================= */
@@ -329,6 +329,10 @@
         '</div>';
     }
 
+    var tmr = ITEMS.filter(function (it) { var x = S.items[it.key]; return x && x.seen > 0 && x.due === addDays(t, 1); }).length;
+    if (doneToday && tmr > 0) {
+      html += '<div class="muted mb" style="font-size:13px">بكرة مستنيك ' + tmr + ' جملة للمراجعة.</div>';
+    }
     if (due > 0 && !doneToday) {
       html += '<div class="muted mb" style="font-size:13px">عندك ' + due + ' جملة مستنية مراجعة، والجلسة هتبدأ بيهم.</div>';
     }
@@ -537,7 +541,7 @@
       '</div>' +
       '<div class="row mt hidden" id="afterRow" style="justify-content:center">' +
       '<button class="btn small ghost" id="sayBtn">' + ICO.say + ' اسمع</button>' +
-      (SR ? '' : '<button class="btn small primary" id="saidBtn">قلتها (تمرين مش محسوب)</button>') +
+      (SR ? '' : '<button class="btn small primary" id="saidBtn">قلتها بصوت عالي</button>') +
       '<button class="btn small primary" id="nextBtn2">كمّل</button>' +
       '</div></div>' +
       '<div id="fb"></div>';
@@ -559,14 +563,14 @@
     }
     document.getElementById('revealBtn').onclick = function () {
       reveal();
-      gradeOnce(false);
+      if (SR) gradeOnce(false);
     };
     var say = document.getElementById('sayBtn');
     if (say) say.onclick = function () { speak(it.en); };
     var nx = document.getElementById('nextBtn2');
     if (nx) nx.onclick = next;
     var said = document.getElementById('saidBtn');
-    if (said) said.onclick = function () { reveal(); next(); };
+    if (said) said.onclick = function () { reveal(); gradeOnce(true); next(); };
     var mic = document.getElementById('micBtn');
     if (!mic) return;
     var state = document.getElementById('micState');
@@ -819,16 +823,20 @@
 
     var week = [];
     for (var i = 6; i >= 0; i--) { var k = addDays(t, -i); week.push({ k: k, on: !!S.days[k] }); }
-    var maxA = Math.max.apply(null, week.map(function (w) { return (S.days[w.k] && S.days[w.k].answers) || 0; }).concat([1]));
+    var maxA = Math.max.apply(null, week.map(function (w) { return (S.days[w.k] && S.days[w.k].secs) || 0; }).concat([1]));
 
+    var streakLive = (S.streak.last && daysBetween(S.streak.last, t) <= 1) ? S.streak.n : 0;
     var html = '<h1>التقدم</h1>';
-    html += '<div class="stat"><div><div class="n">' + S.streak.n + '</div><div class="l">يوم ورا يوم</div></div>' +
+    if (!streakLive && S.streak.n) {
+      html += '<div class="card" style="border-color:rgba(248,113,113,.4)"><div class="muted">الستريك (' + S.streak.n + ' يوم) وقف لأن مفيش جلسة امبارح. جلسة النهاردة بتبدأ واحد جديد.</div></div>';
+    }
+    html += '<div class="stat"><div><div class="n">' + streakLive + '</div><div class="l">يوم ورا يوم</div></div>' +
       '<div><div class="n">' + days.length + '</div><div class="l">يوم اتدربت</div></div>' +
       '<div><div class="n">' + acc + '٪</div><div class="l">نسبة الصح</div></div></div>';
 
     html += '<div class="card"><h2>الأسبوع ده</h2><div class="week">' +
       week.map(function (w) {
-        var a = (S.days[w.k] && S.days[w.k].answers) || 0;
+        var a = (S.days[w.k] && S.days[w.k].secs) || 0;
         var hgt = Math.max(6, Math.round(72 * a / maxA));
         return '<div class="' + (w.on ? 'on' : '') + '" style="height:' + hgt + 'px"></div>';
       }).join('') + '</div><div class="weeklabels">' +
@@ -883,7 +891,12 @@
 
     html += '<div class="card"><h2>البيانات</h2>' +
       '<div class="muted mb" style="font-size:13px">تقدمك محفوظ على الجهاز ده بس.</div>' +
-      '<button class="btn ghost" id="resetBtn" style="color:var(--red)">امسح التقدم كله</button></div>';
+      '<button class="btn ghost" id="resetBtn" style="color:var(--red)">امسح التقدم كله</button>' +
+      '<div class="divider"></div>' +
+      '<div class="muted mb" style="font-size:13px">نسخة احتياطية: انسخ النص ده واحفظه، ولو غيّرت الموبايل الصقه هنا وارجعه.</div>' +
+      '<textarea id="backupBox" dir="ltr" style="width:100%;height:88px;border-radius:12px;background:var(--card2);color:var(--text);border:1px solid var(--line);padding:10px;font-size:11px;font-family:monospace"></textarea>' +
+      '<div class="row mt"><button class="btn small ghost" id="copyBtn">انسخ</button>' +
+      '<button class="btn small" id="restoreBtn">استرجع من النص</button></div></div>';
 
     html += '<div class="card"><div class="muted" style="font-size:12.5px">English كل يوم · نسخة 1 · ' + ITEMS.length + ' جملة و' + SCEN.length + ' موقف شغل</div></div>';
     view.innerHTML = '<div class="fade">' + html + '</div>';
@@ -895,6 +908,19 @@
     if (vs) vs.onchange = function () { S.settings.voice = vs.value; save(); speak('Okay, this is my voice.'); };
     var sw = document.getElementById('autoSw');
     sw.onclick = function () { S.settings.autoPlay = !S.settings.autoPlay; sw.classList.toggle('on', S.settings.autoPlay); save(); };
+    var box = document.getElementById('backupBox');
+    document.getElementById('copyBtn').onclick = function () {
+      box.value = JSON.stringify(S);
+      box.select();
+      try { document.execCommand('copy'); toast('اتنسخت'); } catch (e) { toast('انسخها بإيدك'); }
+    };
+    document.getElementById('restoreBtn').onclick = function () {
+      try {
+        var incoming = JSON.parse(box.value);
+        if (!incoming || !incoming.v) throw new Error('bad');
+        S = incoming; save(); toast('رجعت'); render();
+      } catch (e) { toast('النص ده مش نسخة صحيحة'); }
+    };
     document.getElementById('resetBtn').onclick = function () {
       if (confirm('هتمسح كل التقدم واليوم ورا يوم. متأكد؟')) {
         S = clone(DEFAULT); save(); toast('اتمسح'); render();

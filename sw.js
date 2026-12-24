@@ -1,4 +1,4 @@
-const CACHE = 'en7-v2';
+const CACHE = 'en7-v3';
 const FILES = ['./','./index.html','./app.js','./content.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
 self.addEventListener('install', e => {
   self.skipWaiting();
