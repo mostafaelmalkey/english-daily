@@ -113,38 +113,58 @@
   function norm(s) {
     return (' ' + s.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ');
   }
+  var CONTR = { "i'll": 'i will', "i'm": 'i am', "i've": 'i have', "i'd": 'i would',
+    "don't": 'do not', "doesn't": 'does not', "didn't": 'did not', "can't": 'can not',
+    "won't": 'will not', "isn't": 'is not', "aren't": 'are not', "wasn't": 'was not',
+    "haven't": 'have not', "hasn't": 'has not', "wouldn't": 'would not', "couldn't": 'could not',
+    "shouldn't": 'should not', "it's": 'it is', "that's": 'that is', "let's": 'let us',
+    "you're": 'you are', "we're": 'we are', "they're": 'they are', "he's": 'he is',
+    "she's": 'she is', "what's": 'what is', "there's": 'there is', "we've": 'we have',
+    "you've": 'you have', "they've": 'they have',
+    "im": 'i am', "ive": 'i have', "dont": 'do not', "doesnt": 'does not', "didnt": 'did not',
+    "cant": 'can not', "wont": 'will not', "isnt": 'is not', "thats": 'that is', "lets": 'let us',
+    "youre": 'you are', "theyre": 'they are', "weve": 'we have' };
   function words(s) {
-    return String(s).toLowerCase().split(/\s+/).map(function (w) {
-      return w.replace(/^[^a-z0-9]+/, '').replace(/[^a-z0-9]+$/, '');
-    }).filter(Boolean);
+    var raw = String(s).toLowerCase().replace(/[\u2019']/g, "'").replace(/-/g, ' ');
+    var out = [];
+    raw.split(/\s+/).forEach(function (w) {
+      w = w.replace(/^[^a-z0-9']+/, '').replace(/[^a-z0-9']+$/, '');
+      if (!w) return;
+      if (CONTR[w]) { CONTR[w].split(' ').forEach(function (x) { out.push(x); }); return; }
+      out.push(w);
+    });
+    return out;
   }
-  function lcs(a, b) {
-    var m = a.length, n = b.length;
-    var dp = []; for (var i = 0; i <= m; i++) { dp.push(new Array(n + 1).fill(0)); }
-    for (var i = 1; i <= m; i++) for (var j = 1; j <= n; j++) {
-      dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
+  function lcsAlign(t, s) {
+    var m = t.length, n = s.length, i, j;
+    var dp = [];
+    for (i = 0; i <= m; i++) { var row = []; for (j = 0; j <= n; j++) row.push(0); dp.push(row); }
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) {
+      dp[i][j] = t[i - 1] === s[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
     }
-    return dp[m][n];
+    var hits = []; for (i = 0; i < m; i++) hits.push(false);
+    i = m; j = n;
+    while (i > 0 && j > 0) {
+      if (t[i - 1] === s[j - 1]) { hits[i - 1] = true; i--; j--; }
+      else if (dp[i - 1][j] >= dp[i][j - 1]) i--;
+      else j--;
+    }
+    return { len: dp[m][n], hits: hits };
   }
   function compare(target, said) {
     var t = words(target), s = words(said);
-    if (!t.length) return { score: 0, hits: [] };
-    var hitSet = {};
-    var i = 0, j = 0;
-    /* محاذاة بسيطة: نمشي على الكلمتين ونسجل اللي اتطابق */
-    var used = new Array(s.length).fill(false);
-    var hits = new Array(t.length).fill(false);
-    for (var a = 0; a < t.length; a++) {
-      for (var b = 0; b < s.length; b++) {
-        if (!used[b] && s[b] === t[a]) { used[b] = true; hits[a] = true; break; }
-      }
-    }
-    var matched = hits.filter(Boolean).length;
-    var extra = s.length - used.filter(Boolean).length;
-    var score = Math.round(100 * matched / t.length);
-    if (extra > 3) score = Math.max(0, score - 8);
-    return { score: Math.min(100, score), hits: hits };
+    if (!t.length) return { score: 0, hits: [], pass: false, missing: [], extra: s.length };
+    var al = lcsAlign(t, s);
+    var ratio = al.len / t.length;
+    var extra = Math.max(0, s.length - al.len);
+    var score = Math.round(100 * ratio) - Math.min(24, extra * 4);
+    score = Math.max(0, Math.min(100, score));
+    var missing = [];
+    for (var i = 0; i < t.length; i++) if (!al.hits[i]) missing.push(t[i]);
+    var pass = missing.length === 0 && ratio >= 0.85 && extra <= 1 && score >= 70;
+    return { score: score, hits: al.hits, pass: pass, missing: missing, extra: extra };
   }
+
   function startRec(onResult, onFail) {
     if (!SR) { onFail('unsupported'); return; }
     if (recBusy) return;
@@ -164,7 +184,16 @@
     };
     rec.onerror = function (ev) { done = true; recBusy = false; onFail(ev.error || 'error'); };
     rec.onend = function () { recBusy = false; if (!done) onFail('no-speech'); };
-    try { rec.start(); } catch (e) { recBusy = false; onFail('error'); }
+    var guard = setTimeout(function () {
+      if (done) return;
+      done = true; recBusy = false;
+      try { rec.stop(); } catch (e) {}
+      onFail('timeout');
+    }, 8000);
+    var finish = function (fn, arg) { return function () { clearTimeout(guard); fn(arg); }; };
+    var okResult = onResult, okFail = onFail;
+    onResult = finish(okResult); onFail = finish(okFail);
+    try { rec.start(); } catch (e) { clearTimeout(guard); recBusy = false; onFail('error'); }
   }
 
   /* ================= الاختيار للجلسة ================= */
@@ -496,7 +525,7 @@
       '</div>' +
       '<div class="row mt hidden" id="afterRow" style="justify-content:center">' +
       '<button class="btn small ghost" id="sayBtn">' + ICO.say + ' اسمع</button>' +
-      (SR ? '' : '<button class="btn small primary" id="saidBtn">قلتها صح</button>') +
+      (SR ? '' : '<button class="btn small primary" id="saidBtn">قلتها (تمرين مش محسوب)</button>') +
       '<button class="btn small primary" id="nextBtn2">كمّل</button>' +
       '</div></div>' +
       '<div id="fb"></div>';
@@ -523,7 +552,7 @@
     var nx = document.getElementById('nextBtn2');
     if (nx) nx.onclick = next;
     var said = document.getElementById('saidBtn');
-    if (said) said.onclick = function () { reveal(); grade(it.key, true); next(); };
+    if (said) said.onclick = function () { reveal(); next(); };
     var mic = document.getElementById('micBtn');
     if (!mic) return;
     var state = document.getElementById('micState');
@@ -539,7 +568,7 @@
         var s = S.items[it.key] || st(it.key);
         if (r.score > (s.best || 0)) { s.best = r.score; save(); }
         S.totals.speakN++; S.totals.speakSum += r.score; save();
-        grade(it.key, r.score >= 70);
+        if (r.pass) grade(it.key, true); else grade(it.key, false);
         reveal();
         showScore(r, text, it);
       }, function (err) {
@@ -549,14 +578,24 @@
         } else if (err === 'no-speech') {
           state.textContent = 'مسمعتش حاجة. جرب تاني وقولها أوضح.';
         } else {
-          state.textContent = 'حصلت مشكلة في المايك. جرب تاني.';
+          state.textContent = err === 'timeout' ? 'مسمعتش حاجة، جرب تاني.' : 'حصلت مشكلة في المايك.';
+        }
+        var fb = document.getElementById('fb');
+        if (fb && !fb.innerHTML) {
+          fb.innerHTML = '<div class="card"><div class="muted" style="font-size:13px">الخطوة دي مش هتتحسب غلط. تقدر تجرب المايك تاني، أو تقولها بصوت عالي وتحسبها لنفسك.</div>' +
+            '<div class="row mt"><button class="btn small ghost" id="retryMic">جرب المايك تاني</button>' +
+            '<button class="btn small primary" id="saidLoud">قلتها بصوت عالي</button></div></div>';
+          var rm = document.getElementById('retryMic');
+          if (rm) rm.onclick = function () { fb.innerHTML = ''; mic.click(); };
+          var sl = document.getElementById('saidLoud');
+          if (sl) sl.onclick = function () { fb.innerHTML = ''; reveal(); next(); };
         }
       });
     };
   }
 
   function showScore(r, said, it) {
-    var cls = r.score >= 80 ? 'good' : r.score >= 55 ? 'mid' : 'bad';
+    var cls = r.pass ? 'good' : r.score >= 55 ? 'mid' : 'bad';
     var t = words(it.en);
     var chips = t.map(function (w, i) {
       return '<span style="display:inline-block;margin:3px;padding:3px 8px;border-radius:8px;font-size:13px;direction:ltr;' +
@@ -565,7 +604,8 @@
     var fb = document.getElementById('fb');
     fb.innerHTML = '<div class="card center">' +
       '<div class="score ' + cls + '">' + r.score + '<span style="font-size:16px;color:var(--muted)">٪</span></div>' +
-      '<div class="muted" style="font-size:12.5px">' + (r.score >= 80 ? 'نطق واضح، تمام' : r.score >= 55 ? 'قريب، بس فيه كلمات ضاعت' : 'لسه محتاج تمرين على الجملة دي') + '</div>' +
+      '<div class="muted" style="font-size:12.5px">' + (r.pass ? 'نطق واضح، تمام' : r.score >= 55 ? 'قريب، بس فيه كلمات ضاعت' : 'لسه محتاج تمرين على الجملة دي') + '</div>' +
+      (r.missing.length ? '<div class="pill gold mt" style="font-size:12px">ضاعت منك: <span class="en" style="display:inline">' + esc(r.missing.join(', ')) + '</span></div>' : '') +
       (said ? '<div class="muted mt" style="font-size:12px">سمعتك بتقول: <span class="en">' + esc(said) + '</span></div>' : '') +
       '<div class="mt" dir="ltr">' + chips + '</div>' +
       '<div class="row mt" style="justify-content:center"><button class="btn small ghost" id="againBtn">جرّب تاني</button>' +
