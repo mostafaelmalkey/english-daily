@@ -97,7 +97,10 @@
     (S.custom || []).forEach(function (c, i) {
       var key = 'mine:' + c.id;
       if (BYKEY[key]) return;
-      var o = { key: key, en: c.en, ar: c.ar, tip: c.tip || '', near: [], nearAr: [], unit: 'mine', unitTitle: 'جملاتي', idx: i };
+      var o = { key: key, en: c.en, ar: c.ar, tip: c.tip || '',
+        near: (c.near || []).filter(function (x) { return x && x !== c.en; }).slice(0, 2),
+        nearAr: (c.nearAr || []).filter(function (x) { return x && x !== c.ar; }).slice(0, 2),
+        unit: 'mine', unitTitle: 'جملاتي', idx: i };
       ITEMS.push(o); BYKEY[key] = o;
     });
   }
@@ -1097,6 +1100,14 @@
       '<input id="addEn" dir="ltr" placeholder="e.g. Could you send the logo as a PNG?" style="width:100%;margin-top:6px;padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:15px;font-family:inherit">' +
       '<div class="muted mt" style="font-size:12.5px">معناها بالمصري</div>' +
       '<input id="addAr" placeholder="مثال: ممكن تبعت اللوجو PNG؟" style="width:100%;margin-top:6px;padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:15px;font-family:inherit">' +
+      '<div class="divider"></div>' +
+      '<div class="muted" style="font-size:12.5px">اختياري: شكلين قريبين من الجملة بالإنجليزي</div>' +
+      '<div class="muted" style="font-size:11.5px;margin-top:3px">لو كتبتهم، الاختيارات في الجلسة تبقى قريبة من جملتك بدل ما تتجاب من جمل تانية.</div>' +
+      '<input id="nearEn1" dir="ltr" placeholder="e.g. Could you send the logo as a JPG?" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:14px;font-family:inherit">' +
+      '<input id="nearEn2" dir="ltr" placeholder="e.g. Can you resend the logo file?" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:14px;font-family:inherit">' +
+      '<div class="muted mt" style="font-size:12.5px">اختياري: شكلين قريبين من المعنى بالمصري</div>' +
+      '<input id="nearAr1" placeholder="مثال: ممكن تبعت اللوجو JPG؟" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:14px;font-family:inherit">' +
+      '<input id="nearAr2" placeholder="مثال: ابعتلي اللوجو تاني" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:14px;font-family:inherit">' +
       '<button class="btn primary mt" id="saveBtn">حفظ الجملة</button>' +
       '</div>';
     view.innerHTML = '<div class="fade">' + html + '</div>';
@@ -1105,8 +1116,11 @@
       var en = (document.getElementById('addEn').value || '').trim();
       var ar = (document.getElementById('addAr').value || '').trim();
       if (en.length < 4 || ar.length < 2) { toast('اكتب الجملة ومعناها'); return; }
+      var pick = function (id) { return ((document.getElementById(id) || {}).value || '').trim(); };
+      var near = [pick('nearEn1'), pick('nearEn2')].filter(function (x) { return x && x.toLowerCase() !== en.toLowerCase(); });
+      var nearAr = [pick('nearAr1'), pick('nearAr2')].filter(function (x) { return x && x !== ar; });
       S.custom = S.custom || [];
-      S.custom.push({ id: Date.now().toString(36), en: en, ar: ar });
+      S.custom.push({ id: Date.now().toString(36), en: en, ar: ar, near: near.slice(0, 2), nearAr: nearAr.slice(0, 2) });
       save();
       registerCustom();
       toast('اتضافت');
