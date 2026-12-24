@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v35 · 2026-12-24';
+  var APP_V = 'v36 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -199,7 +199,8 @@
     u.rate = opts.rate || S.settings.rate || 0.9;
     var v = pickVoiceFor(opts.lang || 'en');
     if (!v && !opts.lang) v = pickVoice();
-    if (v) u.voice = v;
+    // بعض الأجهزة بترجع voice object مش صالح، وده مايوقفش الصوت كله
+    try { if (v) u.voice = v; } catch (e) {}
     u.onstart = function () { if (opts.onStart) opts.onStart(); };
     u.onend = function () { if (cb) cb(); };
     u.onerror = function (e) { if (opts.onError) opts.onError((e && e.error) || 'error'); if (cb) cb(); };
@@ -1066,13 +1067,15 @@
       '<div class="big" style="font-size:19px">' + esc(it.ar) + '</div>' +
       '<div class="hidden" id="reveal"><div class="en big mt">' + esc(it.en) + '</div>' +
       (it.tip ? '<div class="pill green mt">' + esc(it.tip) + '</div>' : '') + '</div></div>' +
+      '<div class="sticky-actions">' +
       '<input id="prodInput" dir="ltr" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Type it in English" ' +
       'style="width:100%;padding:14px;border-radius:14px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:16px;font-family:inherit">' +
       '<div class="row mt"><button class="btn primary" id="checkProd" style="flex:1">تحقق</button>' +
       '<button class="btn small ghost" id="revealProd">أظهر</button>' +
       (voices.length ? '<button class="btn small ghost" id="hearProd" aria-label="اسمع الجملة">' + ICO.say + '</button>' : '') + '</div>' +
       '<div class="muted" id="heardNote" style="font-size:12px;margin-top:6px"></div>' +
-      (SR && !(sess && sess.quiet) ? '<div class="center mt"><button class="btn small ghost" id="micProd" aria-label="قولها بالمايك">' + micSvg() + ' قولها بالمايك</button></div>' : '') +
+      (SR && !(sess && sess.quiet) ? '<div class="center mt" style="margin-bottom:6px"><button class="btn small ghost" id="micProd" aria-label="قولها بالمايك">' + micSvg() + ' قولها بالمايك</button></div>' : '') +
+      '</div>' +
       '<div id="fb"></div>';
   }
 
