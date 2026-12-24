@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v20 · 2026-12-24';
+  var APP_V = 'v26 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -784,7 +784,16 @@
       playBtn.style.display = 'none';
       var sb = document.getElementById('slowBtn'); if (sb) sb.style.display = 'none';
       var card0 = document.querySelector('#view .card');
-      if (card0) card0.innerHTML += '<div class="pill gold mt" style="font-size:12px">الصوت مش شغال على الجهاز ده، فالسؤال بقى قراءة: اختار الجملة الصح.</div>';
+      if (card0) card0.innerHTML += '<div class="pill gold mt" style="font-size:12px">الصوت مش شغال على الجهاز ده، فالسؤال بقى معنى: اقرا الجملة واختار معناها.</div>';
+      // swap the English options for Arabic meanings so the printed sentence is not the answer
+      var nearA = (it.nearAr && it.nearAr.length === 2) ? it.nearAr : otherText(it, 'ar', 2);
+      var mopts = shuffle([{ t: it.ar, ok: 1 }].concat(nearA.map(function (n) { return { t: n, ok: 0 }; })));
+      var wrap = document.getElementById('opts');
+      if (wrap) {
+        wrap.innerHTML = mopts.map(function (o) {
+          return '<button class="opt" data-ok="' + o.ok + '">' + esc(o.t) + '</button>';
+        }).join('');
+      }
     }
     var started = false, played = false;
     function warn(msg) {
@@ -1436,12 +1445,23 @@
     }
     if (sess && sess.kind === 'drill') {
       var secsD = Math.round((Date.now() - sess.start) / 1000);
+      if (sess.results) {
+        Object.keys(sess.results).forEach(function (k) {
+          var it = st(k), ok = sess.results[k], base2 = (sess.base && sess.base[k]) || { ivl: 0 };
+          it.seen++;
+          if (ok) {
+            it.correct++; it.ivl = nextIvl(base2.ivl || 0); it.due = addDays(today(), it.ivl);
+            it.cdays = it.cdays || [];
+            if (it.cdays.indexOf(today()) < 0) it.cdays.push(today());
+          } else { it.wrong++; it.ivl = 1; it.due = addDays(today(), 1); }
+        });
+      }
       S.totals.sessions++;
       save();
       view.innerHTML = '<div class="fade center" style="padding-top:26px">' +
         '<div class="hico big">' + ICO.check + '</div>' +
         '<h1>خلصت تمرين جملاتي</h1>' +
-        '<div class="muted">' + sess.items.length + ' جمل من كلامك انت · ' + (secsD < 60 ? 'أقل من دقيقة' : minsLabel(Math.round(secsD / 60))) + '</div>' +
+        '<div class="muted">' + (sess.items.length === 1 ? 'جملة واحدة من كلامك' : sess.items.length + ' جمل من كلامك انت') + ' · ' + (secsD < 60 ? 'أقل من دقيقة' : minsLabel(Math.round(secsD / 60))) + '</div>' +
         '<div class="card" style="text-align:right;margin-top:14px"><div class="muted">التمرين ده مش بيحسب جلسة النهاردة. جلسة النهاردة لسه مستنياك في الرئيسية.</div></div>' +
         '<button class="btn primary" id="homeBtn">تمام، ارجع للرئيسية</button></div>';
       sess = null;
@@ -1544,18 +1564,20 @@
 
   /* ---------- المكتبة ---------- */
   function viewLibrary() {
-    var html = '<h1>المكتبة</h1><div class="muted mb">' + ((window.UNITS || []).length + ((S.custom || []).length ? 1 : 0)) + ' وحدات · ' + ITEMS.length + ' جملة</div>';
+    var unitCount = (window.UNITS || []).length + ((S.custom || []).length ? 1 : 0) + (zItems().length ? 1 : 0);
+    var itemCount = ITEMS.length + zItems().length;
+    var html = '<h1>المكتبة</h1><div class="muted mb">' + unitCount + ' وحدات · ' + itemCount + ' عنصر</div>';
     html += '<button class="btn primary mb" id="addBtn">+ ضيف جملة من رسالة عميل</button>';
     if ((S.custom || []).length) {
       var mine = S.custom.length;
-      html += '<div class="card tight"><div class="unitrow" data-unit="mine" style="border:0;padding:0">' +
+      html += '<div class="card tight"><div class="unitrow" role="button" tabindex="0" data-unit="mine" style="border:0;padding:0">' +
         '<div class="ico">' + ICO.chat + '</div>' +
         '<div class="txt"><div class="nm">جملاتي</div><div class="sub">الجمل اللي ضفتها انت</div></div>' +
         '<div class="pill">' + mine + '</div></div></div>';
     }
     var zT = zItems().length, zD = zLearned();
     if (zT) {
-      html += '<div class="card tight" style="border-color:rgba(96,165,250,.45)"><div class="unitrow" data-unit="zero" style="border:0;padding:0">' +
+      html += '<div class="card tight" style="border-color:rgba(96,165,250,.45)"><div class="unitrow" role="button" tabindex="0" data-unit="zero" style="border:0;padding:0">' +
         '<div class="ico">' + ICO.bulb + '</div>' +
         '<div class="txt"><div class="nm">من الصفر</div><div class="sub">الحروف والأصوات · مفيش إنجليزي مكتوب</div></div>' +
         '<div style="text-align:center"><div class="pill ' + (zD === zT ? 'green' : '') + '">' + zD + '/' + zT + '</div></div></div>' +
@@ -1565,7 +1587,7 @@
       var keys = u.items.map(function (_, i) { return u.id + ':' + i; });
       var done = keys.filter(learned).length;
       var lvl = Math.min(4, 1 + Math.floor(4 * done / keys.length));
-      html += '<div class="card tight"><div class="unitrow" data-unit="' + u.id + '" style="border:0;padding:0">' +
+      html += '<div class="card tight"><div class="unitrow" role="button" tabindex="0" data-unit="' + u.id + '" style="border:0;padding:0">' +
         '<div class="ico">' + iconFor(u.id) + '</div>' +
         '<div class="txt"><div class="nm">' + esc(u.title) + '</div><div class="sub">' + esc(u.sub) + '</div></div>' +
         '<div style="text-align:center"><div class="pill ' + (done === keys.length ? 'green' : '') + '">مستوى ' + lvl + '</div>' +
@@ -1575,11 +1597,13 @@
     view.innerHTML = '<div class="fade">' + html + '</div>';
     document.getElementById('addBtn').onclick = function () { go('add'); };
     Array.prototype.forEach.call(document.querySelectorAll('[data-unit]'), function (r) {
-      r.onclick = function () {
+      var openUnit = function () {
         var u = r.getAttribute('data-unit');
         if (u === 'zero') { go('zero'); return; }
         go('unit', u);
       };
+      r.onclick = openUnit;
+      r.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openUnit(); } };
     });
   }
 
