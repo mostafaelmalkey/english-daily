@@ -1,0 +1,45 @@
+/* من الصفر — الحروف والأصوات. كل تعليمة بالمصري، والصورة إيموجي عشان تشتغل على أي موبايل */
+window.ZERO = [
+  { id: 'letters', title: 'الحروف', sub: '٢٦ حرف وصوتهم', items: [
+    { k: 'a', letter: 'A', say: 'ay', sound: 'آ', ex: 'apple', exAr: 'تفاحة', emoji: '🍎' },
+    { k: 'b', letter: 'B', say: 'bee', sound: 'ب', ex: 'ball', exAr: 'كورة', emoji: '⚽' },
+    { k: 'c', letter: 'C', say: 'see', sound: 'ك', ex: 'cat', exAr: 'قطة', emoji: '🐱' },
+    { k: 'd', letter: 'D', say: 'dee', sound: 'د', ex: 'dog', exAr: 'كلب', emoji: '🐶' },
+    { k: 'e', letter: 'E', say: 'ee', sound: 'إِ', ex: 'egg', exAr: 'بيضة', emoji: '🥚' },
+    { k: 'f', letter: 'F', say: 'ef', sound: 'ف', ex: 'fish', exAr: 'سمكة', emoji: '🐟' },
+    { k: 'g', letter: 'G', say: 'jee', sound: 'ج', ex: 'goat', exAr: 'عنزة', emoji: '🐐' },
+    { k: 'h', letter: 'H', say: 'aitch', sound: 'ه', ex: 'hand', exAr: 'إيد', emoji: '✋' },
+    { k: 'i', letter: 'I', say: 'eye', sound: 'إِي', ex: 'ice', exAr: 'تلج', emoji: '🧊' },
+    { k: 'j', letter: 'J', say: 'jay', sound: 'ج', ex: 'juice', exAr: 'عصير', emoji: '🧃' },
+    { k: 'k', letter: 'K', say: 'kay', sound: 'ك', ex: 'key', exAr: 'مفتاح', emoji: '🔑' },
+    { k: 'l', letter: 'L', say: 'el', sound: 'ل', ex: 'lion', exAr: 'أسد', emoji: '🦁' },
+    { k: 'm', letter: 'M', say: 'em', sound: 'م', ex: 'milk', exAr: 'لبن', emoji: '🥛' },
+    { k: 'n', letter: 'N', say: 'en', sound: 'ن', ex: 'nose', exAr: 'مناخير', emoji: '👃' },
+    { k: 'o', letter: 'O', say: 'oh', sound: 'أو', ex: 'orange', exAr: 'برتقانة', emoji: '🍊' },
+    { k: 'p', letter: 'P', say: 'pee', sound: 'پ', ex: 'pen', exAr: 'قلم', emoji: '🖊️' },
+    { k: 'q', letter: 'Q', say: 'kyoo', sound: 'ك', ex: 'queen', exAr: 'ملكة', emoji: '👑' },
+    { k: 'r', letter: 'R', say: 'ar', sound: 'ر', ex: 'rice', exAr: 'رز', emoji: '🍚' },
+    { k: 's', letter: 'S', say: 'es', sound: 'س', ex: 'sun', exAr: 'شمس', emoji: '☀️' },
+    { k: 't', letter: 'T', say: 'tee', sound: 'ت', ex: 'tea', exAr: 'شاي', emoji: '🍵' },
+    { k: 'u', letter: 'U', say: 'you', sound: 'أَ', ex: 'umbrella', exAr: 'شمسية', emoji: '☂️' },
+    { k: 'v', letter: 'V', say: 'vee', sound: 'ڤ', ex: 'van', exAr: 'عربية نقل', emoji: '🚐' },
+    { k: 'w', letter: 'W', say: 'double you', sound: 'و', ex: 'water', exAr: 'ميه', emoji: '💧' },
+    { k: 'x', letter: 'X', say: 'ex', sound: 'كس', ex: 'box', exAr: 'كرتونة', emoji: '📦' },
+    { k: 'y', letter: 'Y', say: 'why', sound: 'ي', ex: 'yogurt', exAr: 'زبادي', emoji: '🥣' },
+    { k: 'z', letter: 'Z', say: 'zee', sound: 'ز', ex: 'zebra', exAr: 'حمار وحشي', emoji: '🦓' }
+  ]},
+  { id: 'pairs', title: 'أصوات مركبة', sub: 'حرفين بيطلعوا صوت واحد', items: [
+    { k: 'sh', letter: 'sh', say: 'sh', sound: 'ش', ex: 'ship', exAr: 'سفينة', emoji: '🚢' },
+    { k: 'ch', letter: 'ch', say: 'ch', sound: 'تش', ex: 'chair', exAr: 'كرسي', emoji: '🪑' },
+    { k: 'th', letter: 'th', say: 'th', sound: 'ث', ex: 'three', exAr: 'تلاتة', emoji: '3️⃣' },
+    { k: 'ck', letter: 'ck', say: 'ck', sound: 'ك', ex: 'duck', exAr: 'بطة', emoji: '🦆' },
+    { k: 'ee', letter: 'ee', say: 'ee', sound: 'إِي', ex: 'see', exAr: 'يشوف', emoji: '👀' },
+    { k: 'oo', letter: 'oo', say: 'oo', sound: 'أُو', ex: 'moon', exAr: 'قمر', emoji: '🌙' },
+    { k: 'ai', letter: 'ai', say: 'ai', sound: 'إيه', ex: 'rain', exAr: 'مطر', emoji: '🌧️' },
+    { k: 'oa', letter: 'oa', say: 'oa', sound: 'أو', ex: 'boat', exAr: 'مركب', emoji: '⛵' },
+    { k: 'ar', letter: 'ar', say: 'ar', sound: 'آر', ex: 'car', exAr: 'عربية', emoji: '🚗' },
+    { k: 'er', letter: 'er', say: 'er', sound: 'إِر', ex: 'water', exAr: 'ميه', emoji: '💧' },
+    { k: 'ou', letter: 'ou', say: 'ou', sound: 'آو', ex: 'house', exAr: 'بيت', emoji: '🏠' },
+    { k: 'igh', letter: 'igh', say: 'igh', sound: 'آي', ex: 'light', exAr: 'نور', emoji: '💡' }
+  ]}
+];

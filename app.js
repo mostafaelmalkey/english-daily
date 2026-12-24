@@ -16,6 +16,7 @@
     replies: [],
     byType: {},
     byTypeFirst: {},
+    zero: { items: {}, sessions: 0 },
     settings: { rate: 0.9, voice: '', autoPlay: true, installHintSeen: false }
   };
   var S = load();
@@ -40,6 +41,8 @@
     base.replies = s.replies || [];
     base.byType = s.byType || {};
     base.byTypeFirst = s.byTypeFirst || {};
+    base.zero = s.zero || { items: {}, sessions: 0 };
+    if (!base.zero.items) base.zero.items = {};
     base.seenIntro = !!s.seenIntro;
     return base;
   }
@@ -329,6 +332,58 @@
   }
   function newList() { return ITEMS.filter(function (it) { var s = S.items[it.key]; return !s || s.seen === 0; }); }
 
+  /* ================= من الصفر ================= */
+  function zItems() {
+    var out = [];
+    (window.ZERO || []).forEach(function (st) {
+      (st.items || []).forEach(function (it) {
+        out.push({ key: 'zero:' + st.id + ':' + it.k, stage: st.id, stageTitle: st.title, letter: it.letter, say: it.say, sound: it.sound, ex: it.ex, exAr: it.exAr, emoji: it.emoji });
+      });
+    });
+    return out;
+  }
+  function zState(key) {
+    if (!S.zero.items[key]) S.zero.items[key] = { seen: 0, correct: 0, wrong: 0, ivl: 0, due: today() };
+    return S.zero.items[key];
+  }
+  function zDue() {
+    var t = today();
+    return zItems().filter(function (it) { var x = S.zero.items[it.key]; return x && x.seen > 0 && x.due <= t; });
+  }
+  function zNew() { return zItems().filter(function (it) { var x = S.zero.items[it.key]; return !x || !x.seen; }); }
+  function zLearned() { return zItems().filter(function (it) { var x = S.zero.items[it.key]; return x && x.correct >= 2; }).length; }
+  function buildZeroSession(size) {
+    size = size || 10;
+    var stageOrder = (window.ZERO || []).map(function (x) { return x.id; });
+    var ord = function (it) { var i2 = stageOrder.indexOf(it.stage); return (i2 < 0 ? 9 : i2); };
+    var due = zDue().sort(function (a2, b2) { return ord(a2) - ord(b2); });
+    var nw = zNew().sort(function (a2, b2) { return ord(a2) - ord(b2); });
+    var picked = due.slice(0, size).concat(nw.slice(0, Math.max(0, size - Math.min(size, due.length))));
+    if (!picked.length) picked = shuffle(zItems().slice()).slice(0, size);
+    var steps = picked.map(function (it) { return { type: 'zletter', z: it.key }; });
+    return { steps: steps, i: 0, right: 0, wrong: 0, start: Date.now(), requeued: {}, quiet: true,
+      kind: 'zero', planned: steps.length, items: picked.map(function (p2) { return p2.key; }),
+      tally: { answers: 0, ok: 0, first: { answers: 0, ok: 0 }, by: {} } };
+  }
+  function zByKey(key) { return zItems().filter(function (x) { return x.key === key; })[0]; }
+  function gradeZero(key, ok) {
+    var s2 = zState(key);
+    s2.seen++;
+    if (ok) { s2.correct++; s2.ivl = nextIvl(s2.ivl || 0); }
+    else { s2.wrong++; s2.ivl = 1; }
+    s2.due = addDays(today(), s2.ivl || 1);
+    if (sess) { sess.tally.answers++; if (ok) sess.tally.ok++; if (ok) sess.right++; else sess.wrong++; }
+    save();
+  }
+  function startZero(size) {
+    var unfinished = S.inflight && S.inflight.i > 0 && S.inflight.steps && S.inflight.i < S.inflight.steps.length;
+    if (unfinished && !confirm('عندك جلسة ناقصة. تبدأ جلسة الصفر وتضيع اللي وقفت عنده؟')) return;
+    S.seenIntro = true;
+    sess = buildZeroSession(size || 10);
+    saveInflight();
+    go('session');
+  }
+
   function buildSession(opts) {
     opts = opts || {};
     var size = Math.max(2, Math.min(12, opts.size || 6));
@@ -471,6 +526,7 @@
     else if (route.name === 'library') viewLibrary();
     else if (route.name === 'unit') viewUnit(route.arg);
     else if (route.name === 'add') viewAdd(route.arg);
+    else if (route.name === 'zero') viewZero();
     else if (route.name === 'stats') viewStats();
     else if (route.name === 'settings') viewSettings();
   }
@@ -523,6 +579,14 @@
         '</div>';
     }
 
+    var zTotal = zItems().length, zDone = zLearned();
+    if (zTotal && zDone < zTotal) {
+      html += '<div class="card" style="border-color:rgba(96,165,250,.45)"><div class="row" style="justify-content:space-between">' +
+        '<div><div style="font-weight:700">من الصفر</div>' +
+        '<div class="muted" style="font-size:12.5px">الحروف والأصوات · عرفت ' + zDone + ' من ' + zTotal + '</div></div>' +
+        '<button class="btn small primary" id="zeroBtn">ابدأ درس</button></div>' +
+        '<div class="bar mt"><i style="width:' + Math.round(100 * zDone / zTotal) + '%"></i></div></div>';
+    }
     var tmr = ITEMS.filter(function (it) { var x = S.items[it.key]; return x && x.seen > 0 && x.due === addDays(t, 1); }).length;
     if (doneToday && tmr > 0) {
       html += '<div class="muted mb" style="font-size:13px">بكرة: ' + tmr + ' جمل للمراجعة.</div>';
@@ -557,6 +621,8 @@
     if (ib) ib.onclick = function () { S.seenIntro = true; save(); render(); };
     var rb2 = document.getElementById('resumeBtn');
     if (rb2) rb2.onclick = resumeSession;
+    var zb = document.getElementById('zeroBtn');
+    if (zb) zb.onclick = function () { startZero(10); };
     var hi2 = document.getElementById('howInstall');
     if (hi2) hi2.onclick = function () { go('settings'); };
     var hideI = document.getElementById('hideInstall');
@@ -620,7 +686,8 @@
       (sess.steps.length > (sess.planned || 0) ? ' · +' + (sess.steps.length - sess.planned) + ' مراجعة' : '') + '</div></div>' +
       '<div class="bar mb"><i style="width:' + pct + '%"></i></div>';
 
-    if (step.type === 'scenario') { view.innerHTML = '<div class="fade">' + head + scenarioCard(step) + '</div>'; bindScenario(step); }
+    if (step.type === 'zletter') { view.innerHTML = '<div class="fade">' + head + zLetterCard(step) + '</div>'; bindZLetter(step); }
+    else if (step.type === 'scenario') { view.innerHTML = '<div class="fade">' + head + scenarioCard(step) + '</div>'; bindScenario(step); }
     else if (step.type === 'listen') { view.innerHTML = '<div class="fade">' + head + listenCard(step) + '</div>'; bindListen(step); }
     else if (step.type === 'meaning') { view.innerHTML = '<div class="fade">' + head + meaningCard(step) + '</div>'; bindMeaning(step); }
     else if (step.type === 'build') { view.innerHTML = '<div class="fade">' + head + buildCard(step) + '</div>'; bindBuild(step); }
@@ -644,6 +711,53 @@
       out.push(c);
     }
     return out;
+  }
+
+  function zLetterCard(step) {
+    var it = zByKey(step.z);
+    var pool = zItems().filter(function (x) { return x.stage === it.stage && x.key !== it.key; });
+    var near = shuffle(pool.slice()).slice(0, 2);
+    var opts = shuffle([it].concat(near));
+    return '<div class="card center">' +
+      '<div class="muted mb">' + (it.stage === 'letters' ? 'اسمع الحرف واختار شكله' : 'اسمع الصوت واختار شكله') + '</div>' +
+      '<div style="font-size:64px;font-weight:800;direction:ltr;letter-spacing:2px">' + esc(it.letter) + '</div>' +
+      '<button class="btn primary" id="zPlay" style="width:auto;margin:10px auto 0;padding:12px 20px">' + ICO.say + ' اسمع</button>' +
+      '<div class="muted mt" style="font-size:12.5px">صوته زي «' + esc(it.sound) + '» في ' + esc(it.exAr) + ' ' + esc(it.emoji) + '</div>' +
+      '</div>' +
+      '<div id="zopts" class="row" style="gap:10px;justify-content:center;flex-wrap:wrap">' +
+      opts.map(function (o) { return '<button class="btn zopt" data-k="' + esc(o.key) + '" style="font-size:26px;min-width:88px;min-height:64px;direction:ltr">' + esc(o.letter) + '</button>'; }).join('') +
+      '</div><div id="fb"></div>';
+  }
+  function bindZLetter(step) {
+    var it = zByKey(step.z);
+    var played = false;
+    function play() {
+      played = true;
+      speak(it.letter, function () { speak(it.ex, null, { rate: 0.85 }); }, { rate: 0.8 });
+    }
+    var pb = document.getElementById('zPlay');
+    if (pb) pb.onclick = play;
+    setTimeout(play, 350);
+    Array.prototype.forEach.call(document.querySelectorAll('.zopt'), function (b) {
+      b.onclick = function () {
+        var ok = b.getAttribute('data-k') === it.key;
+        stopSpeak();
+        Array.prototype.forEach.call(document.querySelectorAll('.zopt'), function (x) {
+          x.disabled = true;
+          if (x.getAttribute('data-k') === it.key) x.classList.add('correct');
+          else if (x === b) x.classList.add('wrong');
+        });
+        gradeZero(it.key, ok);
+        var fb = document.getElementById('fb');
+        fb.innerHTML = '<div class="card center">' +
+          '<div style="font-size:44px">' + esc(it.emoji) + '</div>' +
+          '<div class="en" style="font-size:22px;font-weight:700;direction:ltr">' + esc(it.letter) + ' · ' + esc(it.ex) + '</div>' +
+          '<div class="muted">' + esc(it.exAr) + ' · صوته زي «' + esc(it.sound) + '»</div>' +
+          '<div class="mt" style="font-weight:600;color:' + (ok ? 'var(--green)' : 'var(--red)') + '">' + (ok ? 'صح' : 'لأ، ده ' + esc(it.letter)) + '</div>' +
+          '<button class="btn primary mt" id="nextBtn">كمّل</button></div>';
+        document.getElementById('nextBtn').onclick = next;
+      };
+    });
   }
 
   function listenCard(step) {
@@ -1300,6 +1414,26 @@
 
   function sessionDone() {
     var t = today();
+    if (sess && sess.kind === 'zero') {
+      S.zero.sessions = (S.zero.sessions || 0) + 1;
+      var totalZ = zItems().length, learnedZ = zLearned();
+      var secsZ = Math.round((Date.now() - sess.start) / 1000);
+      S.totals.sessions++;
+      save();
+      view.innerHTML = '<div class="fade center" style="padding-top:26px">' +
+        '<div class="hico big">' + ICO.check + '</div>' +
+        '<h1>خلصت درس من الصفر</h1>' +
+        '<div class="muted">' + sess.items.length + ' حرف · ' + (secsZ < 60 ? 'أقل من دقيقة' : minsLabel(Math.round(secsZ / 60))) + '</div>' +
+        '<div class="stat mt2"><div><div class="n">' + learnedZ + '</div><div class="l">حرف عرفته</div></div>' +
+        '<div><div class="n">' + totalZ + '</div><div class="l">إجمالي الحروف والأصوات</div></div></div>' +
+        '<div class="card" style="text-align:right"><div class="muted">الدرس ده مش بيحسب جلسة النهاردة. جلسة الجمل مستنياك لوحدها.</div></div>' +
+        '<button class="btn primary" id="homeBtn">تمام، ارجع للرئيسية</button></div>';
+      sess = null; route = { name: 'done', arg: null };
+      save(); updateHeader();
+      document.getElementById('homeBtn').onclick = function () { go('home'); };
+      nav.classList.remove('hidden');
+      return;
+    }
     if (sess && sess.kind === 'drill') {
       var secsD = Math.round((Date.now() - sess.start) / 1000);
       S.totals.sessions++;
@@ -1419,6 +1553,14 @@
         '<div class="txt"><div class="nm">جملاتي</div><div class="sub">الجمل اللي ضفتها انت</div></div>' +
         '<div class="pill">' + mine + '</div></div></div>';
     }
+    var zT = zItems().length, zD = zLearned();
+    if (zT) {
+      html += '<div class="card tight" style="border-color:rgba(96,165,250,.45)"><div class="unitrow" data-unit="zero" style="border:0;padding:0">' +
+        '<div class="ico">' + ICO.bulb + '</div>' +
+        '<div class="txt"><div class="nm">من الصفر</div><div class="sub">الحروف والأصوات · مفيش إنجليزي مكتوب</div></div>' +
+        '<div style="text-align:center"><div class="pill ' + (zD === zT ? 'green' : '') + '">' + zD + '/' + zT + '</div></div></div>' +
+        '<div class="bar" style="margin-top:10px"><i style="width:' + Math.round(100 * zD / zT) + '%"></i></div></div>';
+    }
     (window.UNITS || []).forEach(function (u) {
       var keys = u.items.map(function (_, i) { return u.id + ':' + i; });
       var done = keys.filter(learned).length;
@@ -1433,7 +1575,11 @@
     view.innerHTML = '<div class="fade">' + html + '</div>';
     document.getElementById('addBtn').onclick = function () { go('add'); };
     Array.prototype.forEach.call(document.querySelectorAll('[data-unit]'), function (r) {
-      r.onclick = function () { go('unit', r.getAttribute('data-unit')); };
+      r.onclick = function () {
+        var u = r.getAttribute('data-unit');
+        if (u === 'zero') { go('zero'); return; }
+        go('unit', u);
+      };
     });
   }
 
@@ -1536,6 +1682,22 @@
   }
 
   /* ---------- التقدم ---------- */
+  function viewZero() {
+    var html = '<button class="btn small ghost" id="backBtn" style="margin-bottom:12px">→ رجوع</button>' +
+      '<h1>من الصفر</h1><div class="muted mb">كل حرف بتسمعه، وتشوف صورته، وتختار شكله. مفيش جملة إنجليزي مطلوب منك تقراها.</div>';
+    (window.ZERO || []).forEach(function (st) {
+      var items = st.items || [];
+      var done = items.filter(function (it) { var x = S.zero.items['zero:' + st.id + ':' + it.k]; return x && x.correct >= 2; }).length;
+      html += '<div class="card"><div class="row" style="justify-content:space-between"><div><div style="font-weight:700">' + esc(st.title) + '</div>' +
+        '<div class="muted" style="font-size:12.5px">' + esc(st.sub) + '</div></div><div class="pill ' + (done === items.length ? 'green' : '') + '">' + done + '/' + items.length + '</div></div>' +
+        '<div class="bar mt"><i style="width:' + Math.round(100 * done / Math.max(1, items.length)) + '%"></i></div></div>';
+    });
+    html += '<button class="btn primary" id="zeroStart">ابدأ درس (١٠ حروف)</button>';
+    view.innerHTML = '<div class="fade">' + html + '</div>';
+    document.getElementById('backBtn').onclick = function () { go('library'); };
+    document.getElementById('zeroStart').onclick = function () { startZero(10); };
+  }
+
   function viewMine() {
     var list = S.custom || [];
     var html = '<button class="btn small ghost" id="backBtn" style="margin-bottom:12px">→ رجوع</button>' +
@@ -1650,7 +1812,13 @@
     var btLabels = [['listen', 'استماع'], ['reading', 'قراءة (مفيش صوت)'], ['meaning', 'معنى'], ['build', 'ترتيب'], ['speak', 'نطق'], ['produce', 'كتابة'], ['brief', 'بريف'], ['scenario', 'رد على عميل']];
     var btRows = btLabels.filter(function (x) { return BT[x[0]] && BT[x[0]].answers; });
     if (btRows.length) {
-      html += '<div class="card"><h2>الصح حسب النوع</h2><div class="muted mb" style="font-size:12px">من أول محاولة، زي الرقم اللي فوق.</div>';
+      if (zItems().length) {
+      var zT2 = zItems().length, zD2 = zLearned();
+      html += '<div class="card"><h2>من الصفر</h2>' +
+        '<div class="row" style="justify-content:space-between"><div class="muted">حروف وأصوات عرفتها</div><div style="font-weight:700">' + zD2 + ' من ' + zT2 + '</div></div>' +
+        '<div class="bar mt"><i style="width:' + Math.round(100 * zD2 / zT2) + '%"></i></div></div>';
+    }
+    html += '<div class="card"><h2>الصح حسب النوع</h2><div class="muted mb" style="font-size:12px">من أول محاولة، زي الرقم اللي فوق.</div>';
       btRows.forEach(function (x) {
         var v = BT[x[0]];
         var pct = Math.round(100 * v.ok / Math.max(1, v.answers));
