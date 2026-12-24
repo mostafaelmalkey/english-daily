@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v36 · 2026-12-24';
+  var APP_V = 'v37 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -361,7 +361,8 @@
     var out = [];
     (window.ZERO || []).forEach(function (st) {
       (st.items || []).forEach(function (it) {
-        out.push({ key: 'zero:' + st.id + ':' + it.k, stage: st.id, stageTitle: st.title, letter: it.letter, say: it.say, sound: it.sound, ex: it.ex, exAr: it.exAr, emoji: it.emoji });
+        out.push({ key: 'zero:' + st.id + ':' + it.k, stage: st.id, stageTitle: st.title, letter: it.letter, say: it.say,
+          sound: it.sound, ex: it.ex, exAr: it.exAr, emoji: it.emoji, en: it.en, ar: it.ar, type: it.en ? 'word' : 'letter' });
       });
     });
     return out;
@@ -384,17 +385,46 @@
     });
     return n;
   }
-  function buildZeroSession(size) {
-    size = size || 10;
-    var stageOrder = (window.ZERO || []).map(function (x) { return x.id; });
-    var ord = function (it) { var i2 = stageOrder.indexOf(it.stage); return (i2 < 0 ? 9 : i2); };
-    var due = zDue().sort(function (a2, b2) { return ord(a2) - ord(b2); });
-    var nw = zNew().sort(function (a2, b2) { return ord(a2) - ord(b2); });
-    var picked = due.slice(0, size).concat(nw.slice(0, Math.max(0, size - Math.min(size, due.length))));
-    if (!picked.length) picked = shuffle(zItems().slice()).slice(0, size);
-    var steps = picked.map(function (it) { return { type: 'zletter', z: it.key }; });
+  function zLessonKeys(l) {
+    var out = [];
+    (l.letters || []).forEach(function (k) { out.push('zero:letters:' + k); });
+    (l.pairs || []).forEach(function (k) { out.push('zero:pairs:' + k); });
+    (l.words || []).forEach(function (k) { out.push('zero:words:' + k); });
+    (l.phrases || []).forEach(function (k) { out.push('zero:phrases:' + k); });
+    return out;
+  }
+  function zLessonN() { return (window.ZLESSONS || []).length; }
+  function zFreeN() { return window.ZFREE_LESSONS || 3; }
+  function zLessonIdx() {
+    var i = (S.zero && S.zero.lesson) || 0;
+    return Math.max(0, Math.min(i, zLessonN()));
+  }
+  function zUnlocked() { return !!(S.pay && S.pay.unlocked); }
+  function zCanOpen(i) { return i < zFreeN() || zUnlocked(); }
+  function buildZeroSession(lessonIdx) {
+    var li = (lessonIdx == null) ? zLessonIdx() : lessonIdx;
+    var l = (window.ZLESSONS || [])[li];
+    var keys = l ? zLessonKeys(l) : [];
+    var steps = [];
+    var review = zDue().filter(function (it) { return keys.indexOf(it.key) < 0; }).slice(0, 2);
+    review.forEach(function (it) { steps.push({ type: it.type === 'word' ? 'zword' : 'zletter', z: it.key }); });
+    var items = keys.map(zByKey).filter(Boolean);
+    var letters = items.filter(function (x) { return x.type !== 'word'; });
+    var words = items.filter(function (x) { return x.type === 'word'; });
+    var seq = [], wi = 0;
+    letters.forEach(function (it, i) {
+      seq.push(it);
+      if ((i + 1) % 2 === 0 && words[wi]) { seq.push(words[wi]); wi++; }
+    });
+    while (wi < words.length) { seq.push(words[wi]); wi++; }
+    seq.forEach(function (it) { steps.push({ type: it.type === 'word' ? 'zword' : 'zletter', z: it.key }); });
+    if (!steps.length) {
+      var fallback = zDue().concat(zNew()).slice(0, 10);
+      steps = fallback.map(function (it) { return { type: it.type === 'word' ? 'zword' : 'zletter', z: it.key }; });
+    }
+    var picked = steps.map(function (s) { return s.z; });
     return { steps: steps, i: 0, right: 0, wrong: 0, start: Date.now(), requeued: {}, quiet: true,
-      kind: 'zero', planned: steps.length, items: picked.map(function (p2) { return p2.key; }),
+      kind: 'zero', lesson: li, planned: steps.length, items: picked,
       tally: { answers: 0, ok: 0, first: { answers: 0, ok: 0 }, by: {} } };
   }
   function zByKey(key) { return zItems().filter(function (x) { return x.key === key; })[0]; }
@@ -407,11 +437,13 @@
     if (sess) { sess.tally.answers++; if (ok) sess.tally.ok++; if (ok) sess.right++; else sess.wrong++; }
     save();
   }
-  function startZero(size) {
+  function startZero(lessonIdx) {
+    var li = (lessonIdx == null) ? zLessonIdx() : lessonIdx;
+    if (!zCanOpen(li)) { toast('الدرس ده بيتفتح بالاشتراك. التلات دروس الأولانيين مجانيين.'); go('home'); return; }
     var unfinished = S.inflight && S.inflight.i > 0 && S.inflight.steps && S.inflight.i < S.inflight.steps.length;
-    if (unfinished && !confirm('عندك جلسة ناقصة. تبدأ جلسة الصفر وتضيع اللي وقفت عنده؟')) return;
+    if (unfinished && !confirm('عندك جلسة ناقصة. تبدأ الدرس ده وتضيع اللي وقفت عنده؟')) return;
     S.seenIntro = true;
-    sess = buildZeroSession(size || 10);
+    sess = buildZeroSession(li);
     saveInflight();
     go('session');
   }
@@ -614,12 +646,23 @@
 
     var zTotal = zItems().length, zDone = zLearned();
     var brandNew = !Object.keys(S.days || {}).length && zDone === 0;
-    if (zTotal && zDone < zTotal) {
+    var zLi = zLessonIdx(), zFree = zFreeN(), zLs = window.ZLESSONS || [];
+    if (zTotal && zLi < zFree) {
+      var Lnow = zLs[zLi] || {};
       html += '<div class="card" style="border-color:rgba(96,165,250,.45)"><div class="row" style="justify-content:space-between">' +
-        '<div><div style="font-weight:700">' + (brandNew ? 'ابدأ من هنا' : 'من الصفر') + '</div>' +
-        '<div class="muted" style="font-size:12.5px">' + (brandNew ? 'لو الإنجليزي جديد عليك خالص، ابدأ بالحروف. مش محتاج تقرا إنجليزي.' : 'تراك منفصل عن جلسة الجمل · الحروف والأصوات') +
-        ' · عرفت ' + zDone + ' من ' + zTotal + '</div></div>' +
-        '<button class="btn small primary" id="zeroBtn">ابدأ درس</button></div>' +
+        '<div><div style="font-weight:700">' + (brandNew ? 'ابدأ من هنا' : 'من الصفر') + ' · الدرس ' + (zLi + 1) + ' من ' + zFree + '</div>' +
+        '<div class="muted" style="font-size:12.5px">' + esc(Lnow.sub || '') + '</div></div>' +
+        '<button class="btn small primary" id="zeroBtn">ابدأ الدرس</button></div>' +
+        '<div class="bar mt"><i style="width:' + Math.round(100 * zDone / zTotal) + '%"></i></div>' +
+        '<div class="muted" style="font-size:11.5px;margin-top:6px">' + zFree + ' دروس مجانية كاملة · بعدها اشتراك</div></div>';
+    } else if (zTotal && !zUnlocked()) {
+      html += paywallCard();
+    } else if (zTotal && zLi < zLs.length) {
+      var Lnext = zLs[zLi] || {};
+      html += '<div class="card" style="border-color:rgba(96,165,250,.45)"><div class="row" style="justify-content:space-between">' +
+        '<div><div style="font-weight:700">من الصفر · الدرس ' + (zLi + 1) + ' من ' + zLs.length + '</div>' +
+        '<div class="muted" style="font-size:12.5px">' + esc(Lnext.sub || '') + '</div></div>' +
+        '<button class="btn small primary" id="zeroBtn">كمّل</button></div>' +
         '<div class="bar mt"><i style="width:' + Math.round(100 * zDone / zTotal) + '%"></i></div></div>';
     }
     var svH = streakView();
@@ -661,7 +704,8 @@
     var rb2 = document.getElementById('resumeBtn');
     if (rb2) rb2.onclick = resumeSession;
     var zb = document.getElementById('zeroBtn');
-    if (zb) zb.onclick = function () { startZero(10); };
+    if (zb) zb.onclick = function () { startZero(zLi); };
+    bindPaywall();
     var hi2 = document.getElementById('howInstall');
     if (hi2) hi2.onclick = function () { go('settings'); };
     var hideI = document.getElementById('hideInstall');
@@ -727,6 +771,7 @@
       '<div class="bar mb"><i style="width:' + pct + '%"></i></div>';
 
     if (step.type === 'zletter') { view.innerHTML = '<div class="fade">' + head + zLetterCard(step) + '</div>'; bindZLetter(step); }
+    else if (step.type === 'zword') { view.innerHTML = '<div class="fade">' + head + zWordCard(step) + '</div>'; bindZWord(step); }
     else if (step.type === 'scenario') { view.innerHTML = '<div class="fade">' + head + scenarioCard(step) + '</div>'; bindScenario(step); }
     else if (step.type === 'listen') { view.innerHTML = '<div class="fade">' + head + listenCard(step) + '</div>'; bindListen(step); }
     else if (step.type === 'meaning') { view.innerHTML = '<div class="fade">' + head + meaningCard(step) + '</div>'; bindMeaning(step); }
@@ -751,6 +796,138 @@
       out.push(c);
     }
     return out;
+  }
+
+  /* ---------- الاشتراك والكود ---------- */
+  var PAY_LINK = ''; // لينك الدفع (EasyKash) يتحط هنا لما ييجي
+  var CODE_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  function codeCheck(c4) {
+    var s = 0;
+    for (var i = 0; i < 4; i++) s += (CODE_ALPHA.indexOf(c4[i]) + 1) * (i + 2);
+    return CODE_ALPHA[s % CODE_ALPHA.length];
+  }
+  function normCode(raw) {
+    var c = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (c.indexOf('EN7') === 0) c = c.slice(3);
+    return c;
+  }
+  function codeValid(raw) {
+    var c = normCode(raw);
+    if (c.length !== 5) return false;
+    for (var i = 0; i < 5; i++) if (CODE_ALPHA.indexOf(c[i]) < 0) return false;
+    return codeCheck(c.slice(0, 4)) === c[4];
+  }
+  function paywallCard() {
+    return '<div class="card" style="border-color:rgba(251,191,36,.45)">' +
+      '<div style="font-weight:800;font-size:17px">خلصت التلات دروس المجانية</div>' +
+      '<div class="muted" style="font-size:13px;margin-top:6px">الدرس الجاي فيه آخر الحروف، والأصوات المركبة، وكلمات الشغل، وجمل تبعتها للعميل.</div>' +
+      '<div class="row mt" style="align-items:flex-end;gap:10px"><div style="font-size:28px;font-weight:800;color:var(--gold)">149 ج.م</div>' +
+      '<div class="muted" style="font-size:12.5px">أول دفعة · بعدها 199 ج.م في الشهر</div></div>' +
+      '<div class="muted" style="font-size:12px;margin-top:4px">أو 1,990 ج.م للسنة كلها (توفير شهرين).</div>' +
+      '<button class="btn primary mt" id="payBtn">افتح باقي الدروس</button>' +
+      '<div class="divider"></div>' +
+      '<div class="muted" style="font-size:12.5px">عندك كود تفعيل؟ اكتبه هنا:</div>' +
+      '<div class="row mt" style="gap:8px"><input id="codeIn" dir="ltr" autocomplete="off" placeholder="EN7-XXXXX" style="flex:1;min-width:0;padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:16px;text-align:center;letter-spacing:1px">' +
+      '<button class="btn small primary" id="codeBtn">تفعيل</button></div>' +
+      '<div class="muted" id="codeMsg" style="font-size:12px;margin-top:6px"></div>' +
+      '<div class="mt" style="font-size:12px"><a href="landing.html" style="color:var(--blue)">الأسعار والشروط وسياسة الاسترداد</a></div>' +
+      '</div>';
+  }
+  function bindPaywall() {
+    var pb = document.getElementById('payBtn');
+    if (pb) pb.onclick = function () {
+      if (PAY_LINK) { try { window.open(PAY_LINK, '_blank'); } catch (e) { location.href = PAY_LINK; } }
+      else { toast('الدفع هيفتح قريب. كلمني على الواتساب وأنا أفعّلك بكود.'); }
+    };
+    var cb = document.getElementById('codeBtn');
+    if (cb) cb.onclick = function () {
+      var inp = document.getElementById('codeIn');
+      var msg = document.getElementById('codeMsg');
+      var v = inp ? inp.value : '';
+      if (codeValid(v)) {
+        S.pay = { unlocked: true, code: normCode(v), at: today() };
+        save();
+        if (msg) msg.textContent = 'الكود اتقبل. باقي الدروس اتفتحت.';
+        setTimeout(function () { render(); }, 800);
+      } else if (msg) {
+        msg.textContent = 'الكود مش مظبوط. راجع الحروف والأرقام، أو كلمني.';
+      }
+    };
+  }
+
+  function zWordCard(step) {
+    var it = zByKey(step.z);
+    var pool = zItems().filter(function (x) { return x.type === 'word' && x.stage === it.stage && x.key !== it.key; });
+    var near = shuffle(pool.slice()).slice(0, 2);
+    var opts = shuffle([it].concat(near));
+    return '<div class="card center">' +
+      '<div class="muted mb">اسمع الكلمة واختارها</div>' +
+      '<div style="font-size:46px;line-height:1">' + esc(it.emoji || '🔤') + '</div>' +
+      '<div class="big" style="font-size:20px;margin-top:6px">' + esc(it.ar) + '</div>' +
+      '<button class="btn primary" id="zPlay" style="width:auto;margin:12px auto 0;padding:16px 26px;font-size:18px">' + ICO.say + ' اسمع الكلمة</button>' +
+      '<button class="btn small ghost mt" id="zSlow">0.6x أبطأ</button>' +
+      '<div id="zWarn" class="hidden"></div>' +
+      '</div>' +
+      '<div id="zopts" class="row" style="gap:10px;justify-content:center;flex-wrap:wrap">' +
+      opts.map(function (o) { return '<button class="opt zopt en" data-k="' + esc(o.key) + '" style="font-size:17px;min-width:96px;min-height:56px;direction:ltr">' + esc(o.en) + '</button>'; }).join('') +
+      '</div><div id="fb"></div>';
+  }
+  function bindZWord(step) {
+    var it = zByKey(step.z);
+    var slowMode = false;
+    var missed = false;
+    var noEn = !pickVoiceFor('en');
+    function showWarn() {
+      var w = document.getElementById('zWarn');
+      if (!w) return;
+      w.className = 'pill gold mt audio-warn';
+      w.style.fontSize = '12px';
+      w.textContent = 'الصوت مش شغال على الجهاز ده، فالكلمة مكتوبة تحت. اقراها واختار اللي شبهها.';
+    }
+    function play() {
+      var r = slowMode ? 0.6 : 0.9;
+      var started = false;
+      var t = setTimeout(function () { if (!started) showWarn(); }, 2800);
+      speak(it.en, null, { rate: r, lang: 'en-US', onStart: function () { started = true; clearTimeout(t); }, onError: function () { started = true; clearTimeout(t); showWarn(); } });
+    }
+    var pb = document.getElementById('zPlay');
+    if (pb) pb.onclick = play;
+    var sl = document.getElementById('zSlow');
+    if (sl) sl.onclick = function () {
+      slowMode = !slowMode;
+      sl.textContent = slowMode ? 'سرعة عادية' : '0.6x أبطأ';
+      sl.className = 'btn small mt ' + (slowMode ? 'primary' : 'ghost');
+      play();
+    };
+    if (!noEn) setTimeout(play, 350);
+    Array.prototype.forEach.call(document.querySelectorAll('.zopt'), function (b) {
+      b.onclick = function () {
+        var k = b.getAttribute('data-k');
+        if (k !== it.key) {
+          b.classList.add('wrong');
+          b.disabled = true;
+          missed = true;
+          var f0 = document.getElementById('fb');
+          if (f0) f0.innerHTML = '<div class="card center"><div class="muted">مش دي. جرب تاني.</div></div>';
+          return;
+        }
+        stopSpeak();
+        Array.prototype.forEach.call(document.querySelectorAll('.zopt'), function (x) {
+          x.disabled = true;
+          if (x.getAttribute('data-k') === it.key) x.classList.add('correct');
+        });
+        gradeZero(it.key, !missed);
+        var fb = document.getElementById('fb');
+        fb.innerHTML = '<div class="card center">' +
+          '<div style="font-size:40px">' + esc(it.emoji || '') + '</div>' +
+          '<div class="en" style="font-size:22px;font-weight:700;direction:ltr">' + esc(it.en) + '</div>' +
+          '<div class="muted">' + esc(it.ar) + '</div>' +
+          '<div class="mt" style="font-weight:600;color:var(--green)">' + (missed ? 'صح. هتشوفها تاني بكرة عشان تثبّت.' : 'صح') + '</div>' +
+          '<button class="btn primary mt" id="nextBtn">كمّل</button></div>';
+        document.getElementById('nextBtn').onclick = next;
+        try { fb.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+      };
+    });
   }
 
   function zLetterCard(step) {
@@ -1852,18 +2029,24 @@
       var totalZ = zItems().length, learnedZ = zLearned();
       var secsZ = Math.round((Date.now() - sess.start) / 1000);
       S.totals.sessions++;
+      if (sess.lesson != null) S.zero.lesson = Math.max(S.zero.lesson || 0, sess.lesson + 1);
+      var lessonJust = sess.lesson;
       save();
       view.innerHTML = '<div class="fade center" style="padding-top:26px">' +
         '<div class="hico big">' + ICO.check + '</div>' +
         '<h1>خلصت درس من الصفر</h1>' +
-        '<div class="muted">' + sess.items.length + ' حرف · ' + (secsZ < 60 ? 'أقل من دقيقة' : minsLabel(Math.round(secsZ / 60))) + '</div>' +
-        '<div class="stat mt2"><div><div class="n">' + learnedZ + '</div><div class="l">حرف عرفته</div></div>' +
-        '<div><div class="n">' + totalZ + '</div><div class="l">إجمالي الحروف والأصوات</div></div></div>' +
+        '<div class="muted">' + sess.items.length + ' خطوة · ' + (secsZ < 60 ? 'أقل من دقيقة' : minsLabel(Math.round(secsZ / 60))) + '</div>' +
+        '<div class="stat mt2"><div><div class="n">' + learnedZ + '</div><div class="l">حرف وكلمة عرفتهم</div></div>' +
+        '<div><div class="n">' + totalZ + '</div><div class="l">إجمالي الحروف والكلمات</div></div></div>' +
         '<div class="card" style="text-align:right"><div class="muted">الدرس ده اتحسب في يومك وفي الستريك، وجلسة الجمل لسه مستنياك لوحدها.</div></div>' +
-        '<button class="btn primary" id="homeBtn">تمام، ارجع للرئيسية</button></div>';
+        (lessonJust != null && lessonJust + 1 >= zFreeN() && !zUnlocked()
+          ? '<div style="text-align:right">' + paywallCard() + '</div>'
+          : '<button class="btn primary" id="homeBtn">تمام، ارجع للرئيسية</button>') + '</div>';
       sess = null; route = { name: 'done', arg: null };
       save(); updateHeader();
-      document.getElementById('homeBtn').onclick = function () { go('home'); };
+      var hb0 = document.getElementById('homeBtn');
+      if (hb0) hb0.onclick = function () { go('home'); };
+      bindPaywall();
       nav.classList.remove('hidden');
       return;
     }
@@ -2136,19 +2319,31 @@
 
   /* ---------- التقدم ---------- */
   function viewZero() {
+    var zLs = window.ZLESSONS || [];
+    var li = zLessonIdx(), free = zFreeN();
     var html = '<button class="btn small ghost" id="backBtn" style="margin-bottom:12px">→ رجوع</button>' +
-      '<h1>من الصفر</h1><div class="muted mb">كل حرف بتسمعه، وتشوف صورته، وتختار شكله. مفيش جملة إنجليزي مطلوب منك تقراها.</div>';
-    (window.ZERO || []).forEach(function (st) {
-      var items = st.items || [];
-      var done = items.filter(function (it) { var x = S.zero.items['zero:' + st.id + ':' + it.k]; return x && x.correct >= 1; }).length;
-      html += '<div class="card"><div class="row" style="justify-content:space-between"><div><div style="font-weight:700">' + esc(st.title) + '</div>' +
-        '<div class="muted" style="font-size:12.5px">' + esc(st.sub) + '</div></div><div class="pill ' + (done === items.length ? 'green' : '') + '">' + done + '/' + items.length + '</div></div>' +
-        '<div class="bar mt"><i style="width:' + Math.round(100 * done / Math.max(1, items.length)) + '%"></i></div></div>';
+      '<h1>من الصفر</h1><div class="muted mb">كل حرف بتسمعه، وتشوف صورته، وتختار شكله. مفيش إنجليزي مطلوب منك تقراها عشان تكمل. ' + free + ' دروس مجانية كاملة.</div>';
+    zLs.forEach(function (L, i) {
+      var keys = zLessonKeys(L);
+      var done = keys.filter(function (k) { var x = S.zero.items[k]; return x && x.correct >= 1; }).length;
+      var open = zCanOpen(i);
+      var current = (i === li);
+      html += '<div class="card' + (open ? '' : ' locked') + '" style="' + (current && open ? 'border-color:rgba(52,211,153,.45)' : '') + '">' +
+        '<div class="row" style="justify-content:space-between"><div style="flex:1;min-width:0"><div style="font-weight:700">' + esc(L.title) + (open ? '' : ' 🔒') + '</div>' +
+        '<div class="muted" style="font-size:12.5px">' + esc(L.sub) + '</div></div>' +
+        '<div class="pill ' + (done === keys.length ? 'green' : '') + '">' + done + '/' + keys.length + '</div></div>' +
+        '<div class="bar mt"><i style="width:' + Math.round(100 * done / Math.max(1, keys.length)) + '%"></i></div>' +
+        (open ? '<button class="btn small primary mt" data-lesson="' + i + '">' + (done ? 'راجع الدرس' : 'ابدأ الدرس') + '</button>'
+              : '<div class="muted" style="font-size:12px;margin-top:8px">بيتفتح مع الاشتراك</div>') +
+        '</div>';
     });
-    html += '<button class="btn primary" id="zeroStart">ابدأ درس (١٠ حروف)</button>';
+    if (!zUnlocked()) html += paywallCard();
     view.innerHTML = '<div class="fade">' + html + '</div>';
     document.getElementById('backBtn').onclick = function () { go('library'); };
-    document.getElementById('zeroStart').onclick = function () { startZero(10); };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-lesson]'), function (b) {
+      b.onclick = function () { startZero(+b.getAttribute('data-lesson')); };
+    });
+    bindPaywall();
   }
 
   function viewMine() {
@@ -2322,6 +2517,15 @@
 
   /* ---------- الإعدادات ---------- */
   function viewSettings() {
+    var payHTML = '';
+    if (zUnlocked()) {
+      payHTML = '<div class="card"><h2>اشتراكك</h2><div class="muted" style="font-size:13px">مفتوح بكود: <span class="en" dir="ltr" style="font-weight:700">EN7-' + esc((S.pay && S.pay.code) || '') + '</span></div>' +
+        '<div class="muted" style="font-size:12px;margin-top:6px">لو محتاج تجدد أو عندك مشكلة، ابعت الكود ده.</div>' +
+        '<div class="mt" style="font-size:13px"><a href="landing.html" style="color:var(--blue)">الأسعار والشروط والاسترداد</a></div></div>';
+    } else {
+      payHTML = '<div class="card"><h2>الاشتراك</h2><div class="muted" style="font-size:13px">التلات دروس الأولانيين مجانيين. بعدهم 199 ج.م في الشهر (149 ج.م أول دفعة).</div>' +
+        '<div class="mt" style="font-size:13px"><a href="landing.html" style="color:var(--blue)">الأسعار والشروط والاسترداد</a></div></div>';
+    }
     var html = '<h1>الإعدادات</h1>';
     html += '<div class="card"><h2>سرعة الكلام</h2>' +
       '<input type="range" id="rate" min="0.5" max="1.2" step="0.05" value="' + (S.settings.rate || 0.9) + '">' +
@@ -2351,6 +2555,7 @@
       '<div class="row mt"><button class="btn small ghost" id="copyBtn">انسخ</button>' +
       '<button class="btn small" id="restoreBtn">استرجع من النص</button></div></div>';
 
+    html = payHTML + html;
     html += '<div class="card"><div class="muted" style="font-size:12.5px">English كل يوم · ' + APP_V + ' · ' + ITEMS.length + ' جملة و' + SCEN.length + ' موقف شغل</div></div>';
     view.innerHTML = '<div class="fade">' + html + '</div>';
 
@@ -2421,5 +2626,15 @@
     }
   }, { once: true });
 
+  (function codeFromUrl() {
+    try {
+      var m = (location.search || '').match(/[?&]code=([^&]+)/);
+      if (m && !zUnlocked() && codeValid(decodeURIComponent(m[1]))) {
+        S.pay = { unlocked: true, code: normCode(decodeURIComponent(m[1])), at: today() };
+        save();
+        setTimeout(function () { toast('الاشتراك اتفعّل. أهلاً بيك.'); }, 600);
+      }
+    } catch (e) {}
+  })();
   render();
 })();
