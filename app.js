@@ -12,27 +12,30 @@
     items: {},           /* 'edit:0': {seen,correct,wrong,ivl,due,best} */
     totals: { answers: 0, correct: 0, speakN: 0, speakSum: 0, sessions: 0 },
     custom: [],
-    settings: { rate: 0.9, voice: '', autoPlay: true }
+    settings: { rate: 0.9, voice: '', autoPlay: true, installHintSeen: false }
   };
   var S = load();
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function normalize(s) {
+    var base = clone(DEFAULT);
+    if (!s || typeof s !== 'object') return base;
+    base.streak = s.streak || base.streak;
+    base.freeze = s.freeze || base.freeze;
+    base.days = s.days || {};
+    base.items = s.items || {};
+    base.totals = Object.assign(base.totals, s.totals || {});
+    base.settings = Object.assign(base.settings, s.settings || {});
+    base.inflight = s.inflight || null;
+    base.custom = s.custom || [];
+    base.seenIntro = !!s.seenIntro;
+    return base;
+  }
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
       if (!raw) return clone(DEFAULT);
-      var s = JSON.parse(raw);
-      var base = clone(DEFAULT);
-      base.streak = s.streak || base.streak;
-      base.freeze = s.freeze || base.freeze;
-      base.days = s.days || {};
-      base.items = s.items || {};
-      base.totals = Object.assign(base.totals, s.totals || {});
-      base.settings = Object.assign(base.settings, s.settings || {});
-      base.inflight = s.inflight || null;
-      base.custom = s.custom || [];
-      base.seenIntro = !!s.seenIntro;
-      return base;
+      return normalize(JSON.parse(raw));
     } catch (e) { return clone(DEFAULT); }
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -49,6 +52,11 @@
     var pa = a.split('-'), pb = b.split('-');
     var da = new Date(+pa[0], +pa[1] - 1, +pa[2]), db = new Date(+pb[0], +pb[1] - 1, +pb[2]);
     return Math.round((db - da) / 86400000);
+  }
+  function installed() {
+    try {
+      return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || !!navigator.standalone;
+    } catch (e) { return false; }
   }
   function freezeLeft() {
     var m = today().slice(0, 7);
@@ -408,6 +416,13 @@
         '</div>';
     }
 
+    if (!installed() && !S.settings.installHintSeen) {
+      html += '<div class="card" style="border-color:rgba(96,165,250,.4)"><div class="row" style="justify-content:space-between;gap:10px">' +
+        '<div><div style="font-weight:700">ثبّت التطبيق على الشاشة</div>' +
+        '<div class="muted" style="font-size:12.5px">يفتح بضغطة واحدة، وبسرعة، ومن غير نت بعد أول مرة.</div></div>' +
+        '<button class="btn small primary" id="howInstall">إزاي؟</button></div>' +
+        '<button class="btn small ghost mt" id="hideInstall" style="width:100%">مش دلوقتي</button></div>';
+    }
     var tmr = ITEMS.filter(function (it) { var x = S.items[it.key]; return x && x.seen > 0 && x.due === addDays(t, 1); }).length;
     if (doneToday && tmr > 0) {
       html += '<div class="muted mb" style="font-size:13px">بكرة مستنيك ' + tmr + ' جملة للمراجعة.</div>';
@@ -435,6 +450,10 @@
     if (ib) ib.onclick = function () { S.seenIntro = true; save(); render(); };
     var rb2 = document.getElementById('resumeBtn');
     if (rb2) rb2.onclick = resumeSession;
+    var hi2 = document.getElementById('howInstall');
+    if (hi2) hi2.onclick = function () { go('settings'); };
+    var hideI = document.getElementById('hideInstall');
+    if (hideI) hideI.onclick = function () { S.settings.installHintSeen = true; save(); render(); };
     var qb = document.getElementById('quietBtn');
     if (qb) qb.onclick = function () { startSession(6, true); };
     var sb = document.getElementById('startBtn');
@@ -459,13 +478,24 @@
   }
 
   function resumeSession() {
-    if (!S.inflight) return;
+    if (!S.inflight || !S.inflight.steps || !S.inflight.steps.length) { delete S.inflight; save(); go('home'); return; }
+    if (!S.inflight.results) S.inflight.results = {};
+    if (!S.inflight.base) S.inflight.base = {};
+    if (typeof S.inflight.i !== 'number' || S.inflight.i < 0) S.inflight.i = 0;
     sess = S.inflight;
     go('session');
   }
 
+  function stepUsable(st) {
+    if (!st || !st.type) return false;
+    if (st.item && !BYKEY[st.item]) return false;
+    if (st.type === 'brief' && !(window.BRIEFS || [])[st.brief]) return false;
+    return true;
+  }
   function viewSession() {
     if (!sess) { go('home'); return; }
+    if (!sess.steps || !sess.steps.length) { sess = null; delete S.inflight; save(); go('home'); return; }
+    while (sess.i < sess.steps.length && !stepUsable(sess.steps[sess.i])) sess.i++;
     if (sess.i >= sess.steps.length) { return sessionDone(); }
     var step = sess.steps[sess.i];
     var pct = Math.round(100 * sess.i / sess.steps.length);
@@ -601,7 +631,8 @@
       '<div class="mt" id="pool" dir="ltr">' + idx.map(function (i) {
         return '<button class="word en" data-i="' + i + '">' + esc(w[i]) + '</button>';
       }).join('') + '</div>' +
-      '<div id="fb"></div>';
+      '<div id="fb"></div>' +
+      '<button class="btn primary mt" id="checkBuild" style="width:100%">تحقق</button>';
   }
   function bindBuild(step) {
     var it = BYKEY[step.item];
@@ -622,11 +653,18 @@
       Array.prototype.forEach.call(pool.querySelectorAll('.word'), function (b) {
         b.classList.toggle('used', chosen.indexOf(+b.getAttribute('data-i')) >= 0);
       });
-      if (chosen.length === w.length) check();
+      if (chosen.length === w.length) check(true);
     }
-    function check() {
+    var done = false, presses = 0;
+    function check(auto) {
+      if (done) return;
+      if (!auto && chosen.length < w.length) {
+        presses++;
+        if (presses < 2) { toast('لسه فيه كلمات مش متحطّة. دوس تحقق تاني وهنوريك الترتيب الصح.'); return; }
+      }
+      done = true;
       var said = chosen.map(function (i) { return w[i]; }).join(' ');
-      var ok = said.toLowerCase() === w.join(' ').toLowerCase();
+      var ok = chosen.length === w.length && said.toLowerCase() === w.join(' ').toLowerCase();
       Array.prototype.forEach.call(pool.querySelectorAll('.word'), function (b) { b.disabled = true; });
       Array.prototype.forEach.call(slot.querySelectorAll('.word'), function (b) { b.disabled = true; });
       grade(it.key, ok);
@@ -638,11 +676,13 @@
     }
     Array.prototype.forEach.call(pool.querySelectorAll('.word'), function (b) {
       b.onclick = function () {
-        if (b.classList.contains('used')) return;
+        if (b.classList.contains('used') || done) return;
         chosen.push(+b.getAttribute('data-i'));
         redraw();
       };
     });
+    var cb = document.getElementById('checkBuild');
+    if (cb) cb.onclick = function () { check(false); };
     redraw();
   }
 
@@ -1207,8 +1247,12 @@
       '<div class="row mt" style="justify-content:space-between"><div><div style="font-weight:600">تشغيل تلقائي</div><div class="muted" style="font-size:12px">يشغّل الصوت لوحده في تمرين السماع</div></div>' +
       '<div class="switch ' + (S.settings.autoPlay ? 'on' : '') + '" id="autoSw"><i></i></div></div></div>';
 
-    html += '<div class="card"><h2>التطبيق</h2>' +
-      '<div class="muted" style="font-size:13px">ضيفه للشاشة الرئيسية: من قائمة المتصفح اختار "إضافة إلى الشاشة الرئيسية". هيشتغل من غير نت بعد أول فتحة.</div></div>';
+    html += '<div class="card"><h2>ثبّته على الشاشة الرئيسية</h2>' +
+      (installed() ? '<div class="pill green">متثبت خلاص على الجهاز ده</div>' : '') +
+      '<div class="muted" style="font-size:13px;margin-top:6px"><b>آيفون (Safari):</b> دوس على زر المشاركة (المربع اللي فيه سهم لفوق) → "إضافة إلى الشاشة الرئيسية" → إضافة.</div>' +
+      '<div class="muted" style="font-size:13px;margin-top:6px"><b>أندرويد (Chrome):</b> دوس على التلات نقط ⋮ فوق → "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية".</div>' +
+      '<div class="muted" style="font-size:13px;margin-top:8px">بعد التثبيت بيفتح بضغطة، وشغال من غير نت بعد أول فتحة.</div>' +
+      '<div class="muted" style="font-size:12.5px;margin-top:8px">التذكير اليومي مش جاي من التطبيق: المتصفح مبيسمحش لتطبيق ويب يبعت تنبيه وهو مقفول. المساعد هو اللي هيبعتلك التذكير.</div></div>';
 
     html += '<div class="card"><h2>البيانات</h2>' +
       '<div class="muted mb" style="font-size:13px">تقدمك محفوظ على الجهاز ده بس.</div>' +
@@ -1239,7 +1283,7 @@
       try {
         var incoming = JSON.parse(box.value);
         if (!incoming || !incoming.v) throw new Error('bad');
-        S = incoming; save(); toast('رجعت'); render();
+        S = normalize(incoming); save(); toast('رجعت'); render();
       } catch (e) { toast('النص ده مش نسخة صحيحة'); }
     };
     document.getElementById('resetBtn').onclick = function () {

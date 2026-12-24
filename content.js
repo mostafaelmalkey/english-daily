@@ -1567,5 +1567,133 @@ window.BRIEFS = [
     "a": 1
    }
   ]
+ },
+ {
+  "text": "We are planning a 60-second product ad for Instagram. Can you handle 4K and how many revisions are included in your price? We need the first version by the 5th, and we will send the product shots on Monday.",
+  "qs": [
+   {
+    "q": "هو عايز إيه؟",
+    "opts": [
+     "إعلان منتج 60 ثانية",
+     "فيديو تعليمي طويل",
+     "صورة غلاف"
+    ],
+    "a": 0
+   },
+   {
+    "q": "بيسأل على إيه؟",
+    "opts": [
+     "سعر المونتاج بس",
+     "4K وكام لفة تعديل",
+     "اسم الأغنية"
+    ],
+    "a": 1
+   },
+   {
+    "q": "هيبعت اللقطات إمتى؟",
+    "opts": [
+     "الاتنين",
+     "الخميس",
+     "بعد التسليم"
+    ],
+    "a": 0
+   }
+  ]
+ },
+ {
+  "text": "Two things about the last delivery: the subtitles are burned into the video, but we asked for a separate SRT file as well. And the voice is much quieter than the music. Can you fix both and resend today?",
+  "qs": [
+   {
+    "q": "المشكلتين إيه؟",
+    "opts": [
+     "الترجمة متحرقة ومفيش ملف SRT، والصوت واطي",
+     "الألوان غلط",
+     "الفيديو طويل"
+    ],
+    "a": 0
+   },
+   {
+    "q": "هو كان طالب إيه؟",
+    "opts": [
+     "فيديو من غير ترجمة",
+     "ملف SRT منفصل كمان",
+     "موسيقى أعلى"
+    ],
+    "a": 1
+   },
+   {
+    "q": "عايز التسليم إمتى؟",
+    "opts": [
+     "النهاردة",
+     "الأسبوع الجاي",
+     "مفيش ديدلاين"
+    ],
+    "a": 0
+   }
+  ]
+ },
+ {
+  "text": "About the song: we really want this track for the intro, it is our favorite. If the license is too expensive, can you suggest something similar and tell us the price difference before we decide?",
+  "qs": [
+   {
+    "q": "هو عايز إيه في الأول؟",
+    "opts": [
+     "الأغنية دي للإنترو",
+     "موسيقى من غير ترخيص",
+     "صوت طبيعي"
+    ],
+    "a": 0
+   },
+   {
+    "q": "لو الترخيص غالي، عايز إيه؟",
+    "opts": [
+     "يلغي الفيديو",
+     "اقتراح أغنية شبهها والسعر",
+     "موسيقى مجانية بس"
+    ],
+    "a": 1
+   },
+   {
+    "q": "قبل إيه؟",
+    "opts": [
+     "قبل ما يقرروا",
+     "بعد النشر",
+     "بعد الدفع"
+    ],
+    "a": 0
+   }
+  ]
+ },
+ {
+  "text": "Please send the final files as a Google Drive link, not as an attachment, my inbox is full. Also keep the raw footage for 30 days in case we need another cut, and name the folder with the project name.",
+  "qs": [
+   {
+    "q": "التسليم إزاي؟",
+    "opts": [
+     "لينك جوجل درايف",
+     "مرفق في الإيميل",
+     "فلاشة"
+    ],
+    "a": 0
+   },
+   {
+    "q": "اللقطات الخام تتخزن قد إيه؟",
+    "opts": [
+     "٣٠ يوم",
+     "أسبوع",
+     "يوم واحد"
+    ],
+    "a": 0
+   },
+   {
+    "q": "اسم الفولدر إيه؟",
+    "opts": [
+     "اسم المشروع",
+     "اسمه هو",
+     "تاريخ النهاردة"
+    ],
+    "a": 0
+   }
+  ]
  }
 ];
