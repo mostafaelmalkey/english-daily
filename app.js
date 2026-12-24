@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v40 · 2026-12-24';
+  var APP_V = 'v41 · 2026-12-24';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -593,7 +593,7 @@
     var tabs = [['home', 'النهاردة', ICONS.home], ['library', 'المكتبة', ICONS.lib], ['stats', 'التقدم', ICONS.stats], ['settings', 'الإعدادات', ICONS.set]];
     nav.innerHTML = tabs.map(function (t) {
       var on = (route.name === t[0] || (route.name === 'unit' && t[0] === 'library') || (route.name === 'session' && t[0] === 'home'));
-      return '<button data-go="' + t[0] + '" class="' + (on ? 'on' : '') + '">' + t[2] + '<span>' + t[1] + '</span></button>';
+      return '<button data-go="' + t[0] + '" aria-label="' + t[1] + '" class="' + (on ? 'on' : '') + '">' + t[2] + ' <span>' + t[1] + '</span></button>';
     }).join('');
   }
 
@@ -1163,7 +1163,7 @@
           var inPick = picked.toLowerCase().indexOf(w.toLowerCase()) >= 0;
           var same = inPick;
           return '<span style="display:inline-block;margin:3px;padding:3px 8px;border-radius:8px;font-size:13px;direction:ltr;' +
-            (same ? 'background:rgba(52,211,153,.18);color:#a7f3d0' : 'background:rgba(248,113,113,.16);color:#fecaca') + '">' + esc(w) + '</span>';
+            (same ? 'background:rgba(52,211,153,.18);color:#a7f3d0' : 'background:rgba(248,113,113,.16);color:#fecaca') + '">' + esc(w) + '</span> ';
         }).join('');
         fb.innerHTML = '<div class="card"><div class="row" style="gap:8px"><div style="font-size:20px">' + (ok ? ICO.check : ICO.cross) + '</div>' +
           '<div style="font-weight:600">' + (ok ? 'صح' : 'لأ، مش كده') + '</div></div>' +
@@ -1518,7 +1518,7 @@
     var t = words(it.en);
     var chips = t.map(function (w, i) {
       return '<span style="display:inline-block;margin:3px;padding:3px 8px;border-radius:8px;font-size:13px;direction:ltr;' +
-        (r.hits[i] ? 'background:rgba(52,211,153,.18);color:#a7f3d0' : 'background:rgba(248,113,113,.16);color:#fecaca') + '">' + esc(w) + '</span>';
+        (r.hits[i] ? 'background:rgba(52,211,153,.18);color:#a7f3d0' : 'background:rgba(248,113,113,.16);color:#fecaca') + '">' + esc(w) + '</span> ';
     }).join('');
     var fb = document.getElementById('fb');
     fb.innerHTML = '<div class="card center">' +
@@ -2613,8 +2613,9 @@
       '<div class="muted mb" style="font-size:13px">تقدمك محفوظ على الجهاز ده بس.</div>' +
       '<button class="btn ghost" id="resetBtn" style="color:var(--red)">امسح التقدم كله</button>' +
       '<div class="divider"></div>' +
-      '<div class="muted mb" style="font-size:13px">نسخة احتياطية: انسخ النص ده واحفظه، ولو غيّرت الموبايل الصقه هنا وارجعه.</div>' +
-      '<textarea id="backupBox" dir="ltr" style="width:100%;height:88px;border-radius:12px;background:var(--card2);color:var(--text);border:1px solid var(--line);padding:10px;font-size:11px;font-family:monospace"></textarea>' +
+      '<div class="muted mb" style="font-size:13px">نسخة احتياطية: خد نص، واحفظه في مكان آمن. لو غيّرت الموبايل الصقه هنا وارجعه. النص طويل ومش محتاج تقراه.</div>' +
+      '<button class="btn small ghost" id="showBackupBtn">اعرض نص النسخة</button>' +
+      '<div class="hidden" id="backupWrap"><textarea id="backupBox" dir="ltr" style="width:100%;height:88px;border-radius:12px;background:var(--card2);color:var(--text);border:1px solid var(--line);padding:10px;font-size:11px;font-family:monospace"></textarea></div>' +
       '<div class="row mt"><button class="btn small ghost" id="copyBtn">انسخ</button>' +
       '<button class="btn small" id="restoreBtn">استرجع من النص</button></div></div>';
 
@@ -2629,6 +2630,12 @@
     if (vs) vs.onchange = function () { S.settings.voice = vs.value; save(); speak('Okay, this is my voice.'); };
     var sw = document.getElementById('autoSw');
     sw.onclick = function () { S.settings.autoPlay = !S.settings.autoPlay; sw.classList.toggle('on', S.settings.autoPlay); save(); };
+    var sbBtn = document.getElementById('showBackupBtn');
+    if (sbBtn) sbBtn.onclick = function () {
+      var w = document.getElementById('backupWrap');
+      if (w) w.classList.toggle('hidden');
+      sbBtn.textContent = w && w.classList.contains('hidden') ? 'اعرض نص النسخة' : 'اخفي النص';
+    };
     var box = document.getElementById('backupBox');
     if (box) box.value = JSON.stringify(S);
     document.getElementById('copyBtn').onclick = function () {
