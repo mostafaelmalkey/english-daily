@@ -152,6 +152,19 @@ window.DICT = [
   { w: 'tax', ar: 'ضريبة', say: 'تاكس', ex: 'The price includes tax.', exAr: 'السعر شامل الضريبة.', cat: 'money' },
   { w: 'currency', ar: 'العملة', say: 'كَرِنْسي', ex: 'Which currency do you pay in?', exAr: 'بتدفع بأي عملة؟', cat: 'money' },
 
+  { w: 'instalment', ar: 'قسط', say: 'إِنْسْتولْمِنْت', ex: 'Can I pay in instalments?', exAr: 'أقدر أقسّط؟', cat: 'money', tip: 'القسط الواحد اسمه instalment، والجملة اللي بتقولها للعميل pay in instalments.' },
+  { w: 'advance', ar: 'مقدم قبل الشغل', say: 'أَدْڤانْس', ex: 'I take an advance before I start.', exAr: 'باخد مقدم قبل ما أبدأ.', cat: 'money', tip: 'advance فلوس قبل الشغل. deposit تأمين بيرجع أو بيتخصم.' },
+  { w: 'remaining', ar: 'الباقي', say: 'رِمِينِنْج', ex: 'The remaining amount is due Friday.', exAr: 'الباقي بيتحصل الجمعة.', cat: 'money' },
+  { w: 'transaction', ar: 'عملية دفع أو تحويل', say: 'ترانزاكْشِن', ex: 'The transaction failed, try again.', exAr: 'عملية الدفع فشلت، جرب تاني.', cat: 'money' },
+  { w: 'gateway', ar: 'بوابة الدفع', say: 'جِيتْوَي', ex: 'The payment gateway declined the card.', exAr: 'بوابة الدفع رفضت الكارت.', cat: 'money' },
+  { w: 'payout', ar: 'الفلوس اللي بتوصلك انت', say: 'باي آوت', ex: 'Payouts arrive every Sunday.', exAr: 'الفلوس بتوصلك كل حد.', cat: 'money', tip: 'payout الفلوس اللي بتوصلك. payment اللي بتاخده من العميل.' },
+  { w: 'commission', ar: 'عمولة', say: 'كَمِشِن', ex: 'The platform takes five percent commission.', exAr: 'المنصة بتاخد خمسة في المية عمولة.', cat: 'money' },
+  { w: 'invoice number', ar: 'رقم الفاتورة', say: 'إِنْڤويس نَمْبَر', ex: 'Put the invoice number in the transfer.', exAr: 'حط رقم الفاتورة في التحويل.', cat: 'money' },
+  { w: 'net', ar: 'الصافي بعد الخصم', say: 'نِت', ex: 'My net pay is eight thousand.', exAr: 'صافي مرتبي تمانية آلاف.', cat: 'money', tip: 'net الصافي بعد الخصم. gross قبل الخصم.' },
+  { w: 'gross', ar: 'الإجمالي قبل الخصم', say: 'جْرُوس', ex: 'The gross amount is ten thousand.', exAr: 'الإجمالي قبل الخصم عشرة آلاف.', cat: 'money', tip: 'gross قبل الخصم، وnet اللي بيوصلك في إيدك.' },
+  { w: 'exchange rate', ar: 'سعر التحويل', say: 'إِكْسْتْشِينْج رِيت', ex: 'The exchange rate changed today.', exAr: 'سعر التحويل اتغير النهاردة.', cat: 'money' },
+  { w: 'withdrawal', ar: 'سحب فلوس', say: 'وِذْدْرُوَل', ex: 'The minimum withdrawal is five hundred.', exAr: 'أقل مبلغ للسحب خمسمية.', cat: 'money' },
+
   /* ---------- شغل عام ---------- */
   { w: 'job', ar: 'شغل/وظيفة', say: 'جوب', ex: 'I am looking for a job.', exAr: 'بدور على شغل.', cat: 'work' },
   { w: 'interview', ar: 'مقابلة', say: 'إِنْتَرڤيو', ex: 'My interview is on Tuesday.', exAr: 'مقابلتي يوم التلات.', cat: 'work' },

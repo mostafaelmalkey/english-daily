@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v46 · 2026-12-25';
+  var APP_V = 'v47 · 2026-12-25';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -2625,13 +2625,13 @@
       if (nq && r.nw === nq) { sc = 100; why = 'w'; }
       else if (nq && r.nw.indexOf(nq) === 0) { sc = 92 - Math.min(12, r.nw.length - nq.length); why = 'w'; }
       else if (aq && r.nsay.indexOf(aq) === 0) { sc = 90; why = 'say'; }
-      else if (aq && r.nar.indexOf(aq) === 0) { sc = 86; why = 'ar'; }
-      else if (aq && r.nsay.indexOf(aq) > 0) { sc = 82; why = 'say'; }
-      else if (aq && r.nar.indexOf(aq) > 0) { sc = 78; why = 'ar'; }
-      else if (nq && r.nw.indexOf(nq) > 0) { sc = 74; why = 'w'; }
+      else if (aq.length >= 2 && r.nar.indexOf(aq) === 0) { sc = 86; why = 'ar'; }
+      else if (aq.length >= 3 && r.nsay.indexOf(aq) > 0) { sc = 82; why = 'say'; }
+      else if (aq.length >= 3 && r.nar.indexOf(aq) > 0) { sc = 78; why = 'ar'; }
+      else if (nq.length >= 3 && r.nw.indexOf(nq) > 0) { sc = 74; why = 'w'; }
       else if (nq.length > 3 && editDist(r.nw, nq) <= 2) { sc = 66 - editDist(r.nw, nq) * 8; why = 'near'; }
       else if (aq.length > 2 && r.nar.indexOf(aq) >= 0) { sc = 60; why = 'ar'; }
-      else if (aq.length > 2 && arSkel(r.nsay).indexOf(arSkel(aq)) === 0) { sc = 58; why = 'say'; }
+      else if (aq.length >= 3 && arSkel(aq).length >= 3 && arSkel(r.nsay).indexOf(arSkel(aq)) === 0) { sc = 58; why = 'say'; }
       else if (nq.length > 2 && r.nex.indexOf(' ' + nq) >= 0) { sc = 44; why = 'ex'; }
       else if (aq.length > 2 && r.nexar.indexOf(aq) >= 0) { sc = 40; why = 'ex'; }
       if (sc > 0) out.push({ e: r.e, score: sc, why: why });
