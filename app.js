@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v45 · 2026-12-25';
+  var APP_V = 'v46 · 2026-12-25';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -2599,11 +2599,13 @@
   function arNorm(s) {
     return String(s || '')
       .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+      .replace(/[پ]/g, 'ب').replace(/[ڤ]/g, 'ف').replace(/[چ]/g, 'ج').replace(/[گ]/g, 'ك').replace(/[ژ]/g, 'ز')
       .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
       .replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
       .replace(/[^\u0621-\u064Aa-z0-9 ]/g, ' ')
       .replace(/\s+/g, ' ').trim();
   }
+  function arSkel(s) { return arNorm(s).replace(/[اويىه ]/g, ''); }
   function enNorm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ').trim(); }
   var DIDX = null;
   function dictIdx() {
@@ -2629,6 +2631,7 @@
       else if (nq && r.nw.indexOf(nq) > 0) { sc = 74; why = 'w'; }
       else if (nq.length > 3 && editDist(r.nw, nq) <= 2) { sc = 66 - editDist(r.nw, nq) * 8; why = 'near'; }
       else if (aq.length > 2 && r.nar.indexOf(aq) >= 0) { sc = 60; why = 'ar'; }
+      else if (aq.length > 2 && arSkel(r.nsay).indexOf(arSkel(aq)) === 0) { sc = 58; why = 'say'; }
       else if (nq.length > 2 && r.nex.indexOf(' ' + nq) >= 0) { sc = 44; why = 'ex'; }
       else if (aq.length > 2 && r.nexar.indexOf(aq) >= 0) { sc = 40; why = 'ex'; }
       if (sc > 0) out.push({ e: r.e, score: sc, why: why });
@@ -2715,7 +2718,6 @@
     var q = q0 || '';
     var html = '<h1>القاموس</h1>' +
       '<div class="card" style="border-color:rgba(251,191,36,.4);padding:12px 14px"><div style="font-size:13.5px">سمعت كلمة في مكالمة ومش عارف تكتبها؟ <b>اكتبها زي ما سمعتها بالعربي</b>، زي «ديدلاين»، وهتلاقيها.</div></div>' +
-      '<div class="muted mb" style="font-size:12.5px">وبتشتغل كمان بالإنجليزي، أو بمعنى الكلمة بالمصري.</div>' +
       '<div class="dsearch"><input id="dictQ" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="deadline · ديدلاين · تأخير" value="' + esc(q) + '">' +
       '<span class="dico">' + ICO.search + '</span></div>' +
       '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">' +
@@ -2725,8 +2727,9 @@
       '</div>' +
       '<div class="muted" id="dictHint" style="font-size:12px;margin-top:10px">' + DICT.length + ' كلمة وعبارة من الشغل. البحث شغال من غير نت.</div>' +
       '<div class="dgrid">' + DICT_CATS.map(function (c) {
-        var n = DICT.filter(function (e) { return e.cat === c.id; }).length;
-        return '<button class="dcat" data-cat="' + c.id + '"><span class="dcat-t">' + esc(c.title) + '</span><span class="dcat-n">' + n + ' كلمة</span></button>';
+        return { c: c, n: DICT.filter(function (e) { return e.cat === c.id; }).length };
+      }).sort(function (x, y) { return y.n - x.n; }).map(function (r) {
+        return '<button class="dcat" data-cat="' + r.c.id + '"><span class="dcat-t">' + esc(r.c.title) + '</span><span class="dcat-n">' + r.n + ' كلمة</span></button>';
       }).join('') + '</div>' +
       '<div id="dictOne"></div>' +
       '<div id="dictResults" class="mt"></div>';
