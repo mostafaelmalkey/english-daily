@@ -121,6 +121,30 @@
   .week{display:flex;gap:6px;align-items:flex-end;height:80px;margin:10px 0 6px}
   .week>div{flex:1;background:var(--card2);border-radius:6px;position:relative;min-height:6px}
   .sticky-actions{position:sticky;bottom:0;background:var(--bg);padding:10px 0 12px;margin-top:6px;z-index:6;border-top:1px solid var(--line)}
+
+  .dsearch{position:relative}
+  .dsearch input{width:100%;padding:14px 44px 14px 14px;border-radius:14px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:16px;font-family:inherit}
+  .dico{position:absolute;top:50%;right:14px;transform:translateY(-50%);width:20px;height:20px;color:var(--muted)}
+  .dico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+  .dchip{cursor:pointer;font-family:inherit}
+  .drow{display:block;text-align:right;width:100%;padding:12px 14px;margin-bottom:8px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--text);font:inherit;cursor:pointer}
+  .drow-w{display:block;font-size:16px;font-weight:700}
+  .drow-say{display:block;color:var(--gold);font-size:13px;margin-top:2px}
+  .drow-ar{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+  .dcard{border-color:rgba(96,165,250,.35)}
+  .dword{font-size:26px;font-weight:800;line-height:1.2}
+  .dsay{color:var(--gold);font-size:15px;margin-top:4px}
+  .dmean{font-size:16px;margin-top:10px;line-height:1.7}
+  .dsep{height:1px;background:var(--line);margin:12px 0}
+  .dw{border-bottom:1px dashed rgba(96,165,250,.55);cursor:pointer}
+  .sheet{position:fixed;inset:0;background:rgba(5,8,18,.72);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:0}
+  .sheet-in{width:100%;max-width:560px;background:var(--bg);border-radius:18px 18px 0 0;padding:16px 14px 22px;max-height:82vh;overflow:auto;position:relative}
+  .sheet-x{position:absolute;top:10px;left:10px;background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:10px;width:32px;height:32px;font-size:15px;cursor:pointer}
+
+  .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .dcat{text-align:right;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 12px;color:var(--text);font:inherit;cursor:pointer;min-height:64px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+  .dcat-t{font-weight:700;font-size:14.5px}
+  .dcat-n{color:var(--muted);font-size:12px}
   .week>div.on{background:var(--accent)}
   .week>div.zday{background:var(--gold)}
   .week>div.zday b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#2a1a00;line-height:1}
@@ -179,12 +203,14 @@
     <div class="flame" id="hdrStreak"><span>0</span></div>
   </header>
   <main id="view"></main>
+  <div id="dictSheet" class="hidden"></div>
   <nav id="nav"></nav>
   <div class="toast" id="toast" role="status" aria-live="polite" aria-hidden="true"></div>
 </div>
 <script src="content.js"></script>
 <script src="zero.js"></script>
 <script src="codes.js"></script>
+<script src="dict.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
 
   /* ================= الحالة ================= */
   var KEY = 'en7_v1';
-  var APP_V = 'v44 · 2026-12-24';
+  var APP_V = 'v45 · 2026-12-25';
   var DEFAULT = {
     v: 1,
     streak: { n: 0, last: null },
@@ -585,12 +585,13 @@
   var ICONS = {
     home: '<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/></svg>',
     lib: '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 3v18"/></svg>',
+    book: '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M9 8h7M9 12h5"/></svg>',
     stats: '<svg viewBox="0 0 24 24"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>',
     set: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.4-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.4l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4z"/></svg>'
   };
 
   function renderNav() {
-    var tabs = [['home', 'النهاردة', ICONS.home], ['library', 'المكتبة', ICONS.lib], ['stats', 'التقدم', ICONS.stats], ['settings', 'الإعدادات', ICONS.set]];
+    var tabs = [['home', 'النهاردة', ICONS.home], ['dict', 'القاموس', ICONS.book], ['library', 'المكتبة', ICONS.lib], ['stats', 'التقدم', ICONS.stats], ['settings', 'الإعدادات', ICONS.set]];
     nav.innerHTML = tabs.map(function (t) {
       var on = (route.name === t[0] || (route.name === 'unit' && t[0] === 'library') || (route.name === 'session' && t[0] === 'home'));
       return '<button data-go="' + t[0] + '" aria-label="' + t[1] + '" class="' + (on ? 'on' : '') + '">' + t[2] + ' <span>' + t[1] + '</span></button>';
@@ -615,6 +616,8 @@
     else if (route.name === 'add') viewAdd(route.arg);
     else if (route.name === 'zero') viewZero();
     else if (route.name === 'stats') viewStats();
+    else if (route.name === 'dict') viewDict(route.arg);
+    else if (route.name === 'dictcat') viewDictCat(route.arg);
     else if (route.name === 'settings') viewSettings();
   }
 
@@ -1170,7 +1173,7 @@
           (ok ? '' : '<div class="muted mt" style="font-size:12.5px">اللي انت اخترته:</div>' +
             '<div class="en" style="font-size:15px">' + esc(picked) + '</div>' +
             '<div class="muted mt" style="font-size:12.5px">والجملة الصح:</div>') +
-          '<div class="en" style="font-size:16px;margin-top:' + (ok ? '6px' : '2px') + '">' + esc(it.en) + '</div>' +
+          '<div class="en" style="font-size:16px;margin-top:' + (ok ? '6px' : '2px') + '">' + tappable(it.en) + '</div>' +
           '<div class="mt" dir="ltr">' + chips + '</div>' +
           (it.tip ? '<div class="pill green mt" style="font-size:12px">' + esc(it.tip) + '</div>' : '') +
           (ok ? '' : '<div class="row mt"><button class="btn small ghost" id="replayPick">اسمع اختيارك</button>' +
@@ -1303,7 +1306,7 @@
     return '<div class="card">' +
       '<div class="muted mb">اكتبها بالإنجليزي من غير ما تشوفها</div>' +
       '<div class="big" style="font-size:19px">' + esc(it.ar) + '</div>' +
-      '<div class="hidden" id="reveal"><div class="en big mt">' + esc(it.en) + '</div>' +
+      '<div class="hidden" id="reveal"><div class="en big mt">' + tappable(it.en) + '</div>' +
       (it.tip ? '<div class="pill green mt">' + esc(it.tip) + '</div>' : '') + '</div></div>' +
       '<div class="sticky-actions">' +
       '<input id="prodInput" dir="ltr" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Type it in English" ' +
@@ -1419,7 +1422,7 @@
     return '<div class="card">' +
       '<div class="muted mb">قول الجملة دي بالإنجليزي</div>' +
       '<div class="big" style="font-size:19px">' + esc(it.ar) + '</div>' +
-      '<div class="hidden" id="reveal"><div class="en big mt">' + esc(it.en) + '</div>' +
+      '<div class="hidden" id="reveal"><div class="en big mt">' + tappable(it.en) + '</div>' +
       (it.tip ? '<div class="pill green mt">' + esc(it.tip) + '</div>' : '') + '</div>' +
       '</div>' +
       '<div class="center">' +
@@ -1565,7 +1568,7 @@
     var br = (window.BRIEFS || [])[step.brief];
     if (!step.border) step.border = br.qs.map(function (q) { return shuffle(q.opts.map(function (_, i) { return i; })); });
     var html = '<div class="card"><div class="muted mb">بريف من عميل: اقراه وحدد المطلوب</div>' +
-      '<div class="en" style="font-size:15px;line-height:1.7">' + esc(br.text) + '</div></div>';
+      '<div class="en" style="font-size:15px;line-height:1.7">' + tappable(br.text) + '</div></div>';
     br.qs.forEach(function (q, qi) {
       html += '<div class="card tight" data-q="' + qi + '"><div style="font-weight:600;margin-bottom:8px">' + esc(q.q) + '</div>';
       (step.border[qi] || q.opts.map(function (_, i) { return i; })).forEach(function (oi) {
@@ -2279,6 +2282,7 @@
   }
 
   var ICO = {
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>',
     flame: '<svg viewBox="0 0 24 24"><path d="M12 2.5s5.2 4.6 5.2 9.3a5.2 5.2 0 0 1-10.4 0c0-1.8.8-3.2 1.7-4.3"/><path d="M12 21.5a3.1 3.1 0 0 0 3.1-3.1c0-2.1-3.1-4.3-3.1-4.3s-3.1 2.2-3.1 4.3a3.1 3.1 0 0 0 3.1 3.1z"/></svg>',
     say: '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.2L12 5.4v13.2L7.2 14.5H4z"/><path d="M15.5 8.6a4.6 4.6 0 0 1 0 6.8"/><path d="M18 6a8 8 0 0 1 0 12"/></svg>',
     check: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M8 12.4l2.7 2.7L16.2 9.6"/></svg>',
@@ -2589,6 +2593,236 @@
   }
 
   /* ---------- الإعدادات ---------- */
+  /* ================= القاموس ================= */
+  var DICT = window.DICT || [];
+  var DICT_CATS = window.DICT_CATS || [];
+  function arNorm(s) {
+    return String(s || '')
+      .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+      .replace(/[^\u0621-\u064Aa-z0-9 ]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  }
+  function enNorm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  var DIDX = null;
+  function dictIdx() {
+    if (DIDX) return DIDX;
+    DIDX = DICT.map(function (e) {
+      return { e: e, nw: enNorm(e.w), nar: arNorm(e.ar), nsay: arNorm(e.say), nex: enNorm(e.ex || ''), nexar: arNorm(e.exAr || '') };
+    });
+    return DIDX;
+  }
+  function dictSearch(q) {
+    var raw = String(q || '').trim();
+    if (!raw) return [];
+    var nq = enNorm(raw), aq = arNorm(raw);
+    var out = [];
+    dictIdx().forEach(function (r) {
+      var sc = 0, why = '';
+      if (nq && r.nw === nq) { sc = 100; why = 'w'; }
+      else if (nq && r.nw.indexOf(nq) === 0) { sc = 92 - Math.min(12, r.nw.length - nq.length); why = 'w'; }
+      else if (aq && r.nsay.indexOf(aq) === 0) { sc = 90; why = 'say'; }
+      else if (aq && r.nar.indexOf(aq) === 0) { sc = 86; why = 'ar'; }
+      else if (aq && r.nsay.indexOf(aq) > 0) { sc = 82; why = 'say'; }
+      else if (aq && r.nar.indexOf(aq) > 0) { sc = 78; why = 'ar'; }
+      else if (nq && r.nw.indexOf(nq) > 0) { sc = 74; why = 'w'; }
+      else if (nq.length > 3 && editDist(r.nw, nq) <= 2) { sc = 66 - editDist(r.nw, nq) * 8; why = 'near'; }
+      else if (aq.length > 2 && r.nar.indexOf(aq) >= 0) { sc = 60; why = 'ar'; }
+      else if (nq.length > 2 && r.nex.indexOf(' ' + nq) >= 0) { sc = 44; why = 'ex'; }
+      else if (aq.length > 2 && r.nexar.indexOf(aq) >= 0) { sc = 40; why = 'ex'; }
+      if (sc > 0) out.push({ e: r.e, score: sc, why: why });
+    });
+    out.sort(function (a, b) { return b.score - a.score; });
+    return out.slice(0, 24);
+  }
+  function catTitle(id) {
+    var c = DICT_CATS.filter(function (x) { return x.id === id; })[0];
+    return c ? c.title : '';
+  }
+  function dictEntry(word) {
+    var n = enNorm(word);
+    var hit = dictIdx().filter(function (r) { return r.nw === n; })[0];
+    if (hit) return hit.e;
+    var s = dictSearch(word);
+    return s.length && s[0].why !== 'ex' ? s[0].e : null;
+  }
+  function dictCard(e, back) {
+    return '<div class="card dcard">' +
+      '<div class="row" style="justify-content:space-between;align-items:flex-start">' +
+      '<div style="flex:1;min-width:0"><div class="en dword" dir="ltr">' + esc(e.w) + '</div>' +
+      '<div class="dsay">«' + esc(e.say) + '»</div></div>' +
+      '<div class="pill" style="font-size:11px">' + esc(catTitle(e.cat)) + '</div></div>' +
+      '<div class="dmean">' + esc(e.ar) + '</div>' +
+      '<div class="dsep"></div>' +
+      '<div class="muted" style="font-size:11.5px">مثال من الشغل</div>' +
+      '<div class="en" dir="ltr" style="font-size:14.5px;margin-top:2px;line-height:1.6">' + esc(e.ex) + '</div>' +
+      '<div class="muted" style="font-size:13px;margin-top:4px">' + esc(e.exAr) + '</div>' +
+      (e.tip ? '<div class="pill green mt" dir="rtl" style="font-size:12.5px;line-height:1.75">' + esc(e.tip) + '</div>' : '') +
+      '<div class="row mt" style="gap:8px">' +
+      '<button class="btn small ghost" data-saydict="' + esc(e.w) + '">' + ICO.say + ' اسمع</button>' +
+      '<button class="btn small ' + (zUnlocked() ? 'primary' : 'ghost') + '" data-saveword="' + esc(e.w) + '">' + (zUnlocked() ? '+ ضيف لكلماتي' : '+ ضيف لكلماتي (بالاشتراك)') + '</button>' +
+      '</div>' +
+      (back ? '<button class="btn small ghost mt" id="dictBack">→ رجوع للنتايج</button>' : '') +
+      '</div>';
+  }
+  function bindDictCard() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-saydict]'), function (b) {
+      b.onclick = function () { speak(b.getAttribute('data-saydict'), null, { lang: 'en-US' }); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-saveword]'), function (b) {
+      b.onclick = function () {
+        if (!zUnlocked()) { toast('حفظ الكلمات والتمرين عليها مع الاشتراك. البحث مجاني.'); return; }
+        var w = b.getAttribute('data-saveword');
+        S.words = S.words || [];
+        if (S.words.filter(function (x) { return x.w === w; }).length) { toast('الكلمة محفوظة عندك بالفعل.'); return; }
+        S.words.unshift({ w: w, d: today() });
+        S.words = S.words.slice(0, 200);
+        save();
+        b.textContent = '✓ محفوظة';
+        b.disabled = true;
+        toast('اتحفظت في كلماتي.');
+      };
+    });
+    var bk = document.getElementById('dictBack');
+    if (bk) bk.onclick = function () { var r = document.getElementById('dictResults'); if (r) r.classList.remove('hidden'); var d = document.getElementById('dictOne'); if (d) d.innerHTML = ''; };
+  }
+  function dictResultsHTML(list) {
+    if (!list.length) return '<div class="card center"><div class="muted">مفيش الكلمة دي في القاموس لسه.</div>' +
+      '<div class="muted" style="font-size:12.5px;margin-top:6px">جرّب تكتبها زي ما سمعتها بالعربي، أو اكتب معناها.</div></div>';
+    return list.map(function (r) {
+      return '<button class="opt drow" data-dict="' + esc(r.e.w) + '">' +
+        '<span class="drow-w en" dir="ltr">' + esc(r.e.w) + '</span>' +
+        '<span class="drow-say">«' + esc(r.e.say) + '»</span>' +
+        '<span class="drow-ar">' + esc(r.e.ar) + '</span></button>';
+    }).join('');
+  }
+  function bindDictRows(container) {
+    Array.prototype.forEach.call(container.querySelectorAll('[data-dict]'), function (b) {
+      b.onclick = function () {
+        var e = dictEntry(b.getAttribute('data-dict'));
+        var one = document.getElementById('dictOne');
+        var res = document.getElementById('dictResults');
+        if (!e || !one) return;
+        one.innerHTML = dictCard(e, true);
+        bindDictCard();
+        if (res) res.classList.add('hidden');
+        try { one.scrollIntoView({ block: 'nearest' }); } catch (err) {}
+      };
+    });
+  }
+  function viewDict(q0) {
+    var q = q0 || '';
+    var html = '<h1>القاموس</h1>' +
+      '<div class="card" style="border-color:rgba(251,191,36,.4);padding:12px 14px"><div style="font-size:13.5px">سمعت كلمة في مكالمة ومش عارف تكتبها؟ <b>اكتبها زي ما سمعتها بالعربي</b>، زي «ديدلاين»، وهتلاقيها.</div></div>' +
+      '<div class="muted mb" style="font-size:12.5px">وبتشتغل كمان بالإنجليزي، أو بمعنى الكلمة بالمصري.</div>' +
+      '<div class="dsearch"><input id="dictQ" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="deadline · ديدلاين · تأخير" value="' + esc(q) + '">' +
+      '<span class="dico">' + ICO.search + '</span></div>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">' +
+      '<button class="pill dchip" data-q="ديدلاين">«ديدلاين»</button>' +
+      '<button class="pill dchip" data-q="تأخير">تأخير</button>' +
+      '<button class="pill dchip" data-q="invoice">invoice</button>' +
+      '</div>' +
+      '<div class="muted" id="dictHint" style="font-size:12px;margin-top:10px">' + DICT.length + ' كلمة وعبارة من الشغل. البحث شغال من غير نت.</div>' +
+      '<div class="dgrid">' + DICT_CATS.map(function (c) {
+        var n = DICT.filter(function (e) { return e.cat === c.id; }).length;
+        return '<button class="dcat" data-cat="' + c.id + '"><span class="dcat-t">' + esc(c.title) + '</span><span class="dcat-n">' + n + ' كلمة</span></button>';
+      }).join('') + '</div>' +
+      '<div id="dictOne"></div>' +
+      '<div id="dictResults" class="mt"></div>';
+    view.innerHTML = '<div class="fade">' + html + '</div>';
+    var inp = document.getElementById('dictQ');
+    var res = document.getElementById('dictResults');
+    function run() {
+      var v = inp.value.trim();
+      var list = v ? dictSearch(v) : [];
+      res.innerHTML = v ? dictResultsHTML(list) : '';
+      bindDictRows(res);
+      var grid = document.querySelector('.dgrid');
+      if (grid) grid.classList.toggle('hidden', !!v);
+      var hint = document.getElementById('dictHint');
+      if (hint) hint.textContent = v ? (list.length ? list.length + ' نتيجة' : 'مفيش نتيجة') : DICT.length + ' كلمة وعبارة من الشغل. البحث شغال من غير نت.';
+    }
+    inp.addEventListener('input', run);
+    Array.prototype.forEach.call(document.querySelectorAll('.dchip'), function (b) {
+      b.onclick = function () { inp.value = b.getAttribute('data-q'); run(); inp.focus(); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.dcat'), function (b) {
+      b.onclick = function () { go('dictcat', b.getAttribute('data-cat')); };
+    });
+    run();
+    if (q) setTimeout(function () { try { inp.focus(); } catch (e) {} }, 200);
+  }
+
+  function viewDictCat(cat) {
+    var c = DICT_CATS.filter(function (x) { return x.id === cat; })[0];
+    if (!c) { go('dict'); return; }
+    var list = DICT.filter(function (e) { return e.cat === cat; });
+    var html = '<button class="btn small ghost" id="dictHome" style="margin-bottom:12px">→ القاموس</button>' +
+      '<h1>' + esc(c.title) + '</h1><div class="muted mb">' + list.length + ' كلمة وعبارة · دوس على أي واحدة تفتح بطاقتها</div>' +
+      '<div id="dictResults">' + list.map(function (e) {
+        return '<button class="opt drow" data-dict="' + esc(e.w) + '">' +
+          '<span class="drow-w en" dir="ltr">' + esc(e.w) + '</span>' +
+          '<span class="drow-say">«' + esc(e.say) + '»</span>' +
+          '<span class="drow-ar">' + esc(e.ar) + '</span></button>';
+      }).join('') + '</div>' +
+      '<div id="dictOne"></div>';
+    view.innerHTML = '<div class="fade">' + html + '</div>';
+    document.getElementById('dictHome').onclick = function () { go('dict'); };
+    bindDictRows(document.getElementById('dictResults'));
+  }
+
+  /* بطاقة القاموس جوه الدرس: أي كلمة في الجملة تتفتح في مكانها */
+  var SHEET_WORD = '';
+  function openDictSheet(word) {
+    SHEET_WORD = word;
+    var e = dictEntry(word);
+    var host = document.getElementById('dictSheet');
+    if (!host) return;
+    if (!e) {
+      var near = dictSearch(word).slice(0, 3);
+      host.innerHTML = '<div class="sheet"><div class="sheet-in">' +
+        '<button class="sheet-x" id="sheetClose">✕</button>' +
+        '<div class="en dword" dir="ltr" style="font-size:20px">' + esc(word) + '</div>' +
+        '<div class="muted mt">مفيش الكلمة دي في القاموس لسه.</div>' +
+        (near.length ? '<div class="muted" style="font-size:12.5px;margin-top:8px">يمكن تقصد:</div>' +
+          near.map(function (r) { return '<button class="opt drow" data-sheet-word="' + esc(r.e.w) + '"><span class="drow-w en" dir="ltr">' + esc(r.e.w) + '</span><span class="drow-ar">' + esc(r.e.ar) + '</span></button>'; }).join('') : '') +
+        '<button class="btn small ghost mt" id="sheetFull">افتح القاموس</button>' +
+        '</div></div>';
+    } else {
+      host.innerHTML = '<div class="sheet"><div class="sheet-in">' +
+        '<button class="sheet-x" id="sheetClose">✕</button>' + dictCard(e, false) +
+        '<button class="btn small ghost mt" id="sheetFull">افتح القاموس كله</button>' +
+        '</div></div>';
+    }
+    host.classList.remove('hidden');
+    bindDictCard();
+    document.getElementById('sheetClose').onclick = closeDictSheet;
+    var sf = document.getElementById('sheetFull');
+    if (sf) sf.onclick = function () { closeDictSheet(); go('dict', word); };
+    Array.prototype.forEach.call(host.querySelectorAll('[data-sheet-word]'), function (b) {
+      b.onclick = function () { openDictSheet(b.getAttribute('data-sheet-word')); };
+    });
+  }
+  function closeDictSheet() {
+    var host = document.getElementById('dictSheet');
+    if (host) { host.classList.add('hidden'); host.innerHTML = ''; }
+  }
+  function tappable(en) {
+    return String(en || '').split(/\s+/).map(function (w) {
+      var clean = w.replace(/^[^A-Za-z']+/, '').replace(/[^A-Za-z']+$/, '');
+      if (!clean) return esc(w);
+      var pre = w.slice(0, w.indexOf(clean)), post = w.slice(w.indexOf(clean) + clean.length);
+      return esc(pre) + '<span class="dw" data-w="' + esc(clean) + '">' + esc(clean) + '</span>' + esc(post);
+    }).join(' ');
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest ? ev.target.closest('.dw') : null;
+    if (!t) return;
+    ev.preventDefault();
+    openDictSheet(t.getAttribute('data-w'));
+  });
+
   function viewSettings() {
     var payHTML = '';
     if (zUnlocked()) {
